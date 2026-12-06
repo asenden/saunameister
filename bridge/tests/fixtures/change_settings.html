@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+
+<html class="h-100" lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>EINSTELLUNGEN</title>
+    
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="description" content="KLAFS Sauna App Sauna & Spa" />
+
+    <meta http-equiv="expires" content="Thu, 01 Jan 1970 00:00:00 GMT">
+    <meta http-equiv="CACHE-CONTROL" content="max-age=0, no-cache, no-store, must-revalidate">
+    <meta http-equiv="PRAGMA" content="NO-CACHE">
+
+    <link rel="apple-touch-icon" href="/Content/images/Klafs_AppIcon_Sauna_114x114-precomposed.png" />
+    <link rel="apple-touch-icon" sizes="57x57" href="/Content/images/Klafs_AppIcon_Sauna_57x57-precomposed.png" />
+    <link rel="apple-touch-icon" sizes="72x72" href="/Content/images/Klafs_AppIcon_Sauna_72x72-precomposed.png" />
+    <link rel="apple-touch-icon" sizes="114x114" href="/Content/images/Klafs_AppIcon_Sauna_114x114-precomposed.png" />
+    
+    <meta id="myViewPort" name="viewport" content="width=device-width, initial-scale=1" />
+
+
+    <link href="/favicon.ico" rel="shortcut icon" type="image/x-icon" />
+
+    
+    <link href="/Content/bootstrap.min.css" rel="stylesheet">
+    <link href="/Content/Site.css" rel="stylesheet"/>
+
+
+
+    
+</head>
+
+
+<body class="d-flex flex-column h-100 iw-app-bg">
+
+        <div id="iw-header">
+            
+
+    <nav class="navbar navbar-expand-md navbar-dark  iw-navbar iw-app-navbar">
+        <div class="container w-100 " id="iw-nav-container">
+            <div class="row d-flex align-items-end w-100" id="iw-control-header-row">
+
+                <div class="col p-0 m-0 col-auto d-flex justify-content-start iw-icon-arrow-left ">
+                    <input type="button" value="&nbsp;&nbsp;&nbsp;"
+                           class="iw-settings-back-button iw-transparent-header-button" />
+                </div>
+
+                <div id="iw-header-dummy" class="col"></div>
+
+
+            </div>
+        </div>
+    </nav>
+
+        </div>
+    <main  class="flex-shrink-0 iw-config-main">
+    <div class="container p-0 mt-0 mx-auto  h-100 iw-main-container">
+        
+
+
+
+
+
+
+
+
+
+
+
+<div id="iw-change-settings" class="container iw-app-container h-100">
+
+
+    <div id="iw-saunas-content-title-div" class="row p-1 d-flex justify-content-center align-items-center iw-app-row">
+        <div id="iw-saunas-content-title-span" class="iw-app-settings-row-header">
+            EINSTELLUNGEN
+        </div>
+    </div>
+
+    <div class="iw-error-window">
+        <div class="iw-error-text">
+            <input name="__RequestVerificationToken" type="hidden" value="REDACTED" />
+            <div class="validation-summary-valid" data-valmsg-summary="true"><ul><li style="display:none"></li>
+</ul></div>
+        </div>
+
+        
+        <div id="iw-error-window-footer">
+            <span class="iw-close-error-window"></span>
+        </div>
+    </div>
+
+
+    <div class="container-fluid iw-form-content"
+         id="iw-settings-content-noscroll-tab">
+
+        <div class="container iw-settings-container align-items-center h-100">
+            <div class="row iw-settings-row align-items-center h-100">
+                <div id="iw-settings-profile" class="col form-label iw-settings-label-noscroll  align-items-center h-100">
+                    Profil
+
+                </div>
+
+                <a href='/Account/ChangeProfile'
+                   class="col d-flex justify-content-end align-items-center h-100 iw-settings-content-noscroll">testuser</a>
+                <div class="iw-icon-chevron-right iw-chevron-padding"></div>
+            </div>
+        </div>
+
+        <div class="container iw-settings-container align-items-center h-100">
+            <div class="row iw-settings-row align-items-center h-100">
+                <div id="iw-settings-cabins" class="col form-label iw-settings-label-noscroll  align-items-center h-100">
+                    SAUNEN
+                </div>
+
+                <div id="gridContent" class="row d-flex justify-content-end align-items-center h-100 iw-settings-content-noscroll">
+                        <table class="iw-sauna-webgrid-table">
+    <thead>
+        <tr class="iw-sauna-webgrid-header">
+            <th scope="col">
+            </th>
+            <th scope="col">
+            </th>
+            <th scope="col">
+            </th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr class="iw-sauna-webgrid-row-style">
+            <td class="iw-sauna-column-saunaId">
+                                        <div class="iw-hidden">
+                                            <span style="visibility: hidden">
+                                                <label id="lblsaunaId">b22373b0-bcd2-4a3a-a1de-f47074499eeb</label>
+                                            </span>
+                                            <input type="hidden" id="saunaId" value="b22373b0-bcd2-4a3a-a1de-f47074499eeb"
+                                                   class="iw-sauna-edit-mode col-xs-1" />
+                                        </div>
+                                </td>
+            <td class="iw-sauna-column-name row">
+    <div class="iw-sauna-display-mode">
+        <span id="lbldeviceName" class="iw-label col-xs-1">Sauna 1</span>
+        
+    </div>
+    <input type="text" id="deviceName" value="Sauna 1" class="iw-sauna-edit-mode col-xs-1" />
+</td>
+            <td class="iw-sauna-column-action">
+    <div id="col-xs-1 iw-sauna-display-button-div align-content-end">
+        <span class="iw-sauna-display-mode iw-sauna-action-button">
+            
+            <button class="iw-sauna-edit-sauna iw-sauna-display-mode iw-btn-edit-cabin-nt iw-icon-chevron-right "></button>
+        </span>
+        <span class="iw-sauna-edit-mode iw-sauna-action-button">
+            <button class="iw-sauna-save-sauna iw-sauna-edit-mode iw-btn-edit-cabin ">Speichern</button>
+        </span>
+        <span id="iw-cancel-sauna-span" class="iw-sauna-edit-mode iw-sauna-action-button">
+            <button class=" iw-sauna-cancel-sauna iw-sauna-edit-mode iw-btn-edit-cabin ">Abbrechen</button>
+        </span>
+    </div>
+</td>
+        </tr>
+    </tbody>
+    </table>
+
+                </div>
+
+            </div>
+        </div>
+
+        <div class="container iw-settings-container align-items-center h-100">
+            <div class="row iw-settings-row align-items-center h-100">
+                <div id="iw-settings-language" class="col iw-settings-label-noscroll  align-items-center h-100">
+                    SPRACHE
+                </div>
+
+                <div id="iw-settings-language-select-label" class="col d-flex justify-content-end align-items-center h-100 iw-settings-content-noscroll">
+
+                    <select size="1" name="SelectLanguage" id="iw-settings-combo-language"
+                            class="iw-settings-select-noscroll" onchange=" setLanguage(this) ">
+                    </select>
+                </div>
+            </div>
+        </div>
+        
+        
+
+            <div class="container iw-settings-container align-items-center h-100">
+                <div class="row iw-settings-row align-items-center h-100">
+                    <div id="iw-settings-standby" class="col form-label iw-settings-label-noscroll  align-items-center h-100">
+                        STANDBY
+                    </div>
+                    <div id="iw-settings-standby-select-label" class="col d-flex justify-content-end align-items-center h-100 iw-settings-content-noscroll">
+
+                        <select size="1" name="SelectStandby"
+                                id="iw-settings-combo-standby"
+                                class="iw-settings-select-noscroll" onchange=" setStandby(this) "></select>
+                    </div>
+                </div>
+            </div>
+
+
+
+        <div class="container iw-settings-container align-items-center h-100">
+            <div class="row  iw-settings-row align-items-center justify-content-center h-100">
+                <a href='/Home/DataPrivacy' class="col-auto form-label iw-settings-label-noscroll  align-items-center justify-content-center  h-100">
+                    Datenschutzrichtlinie
+                </a>
+                <a href='/Home/DataPrivacy'
+                   class="col d-flex justify-content-end align-items-center h-100 iw-settings-content-noscroll">&nbsp;</a>
+                <div class="iw-icon-chevron-right iw-chevron-padding"></div>
+            </div>
+            <hr class="iw-settings-hr" />
+
+            <div class="row iw-settings-row align-items-center h-100">
+                <a href='/Home/TermsOfUse' class="col-auto form-label iw-settings-label-noscroll  align-items-center h-100">
+                    Nutzungsbedingungen
+                </a>
+                <a href='/Home/TermsOfUse'
+                   class="col d-flex justify-content-end align-items-center h-100 iw-settings-content-noscroll">&nbsp;</a>
+                <div class="iw-icon-chevron-right iw-chevron-padding"></div>
+            </div>
+            <hr class="iw-settings-hr" />
+            <div class="row iw-settings-row align-items-center h-100">
+                <a href='/Home/OSSLicenseConditions' class="col-auto form-label iw-settings-label-noscroll  align-items-center h-100">
+                    OSS Lizenzbedingungen
+                </a>
+                <a href='/Home/OSSLicenseConditions'
+                   class="col d-flex justify-content-end align-items-center h-100 iw-settings-content-noscroll">&nbsp;</a>
+                <div class="iw-icon-chevron-right iw-chevron-padding"></div>
+            </div>
+            <hr class="iw-settings-hr" />
+            <div class="row iw-settings-row align-items-center h-100">
+                <a href='/Home/Imprint' class="col-auto form-label iw-settings-label-noscroll  align-items-center h-100">
+                    Impressum
+                </a>
+                <a href='/Home/Imprint'
+                   class="col d-flex justify-content-end align-items-center h-100 iw-settings-content-noscroll">&nbsp;</a>
+                <div class="iw-icon-chevron-right iw-chevron-padding"></div>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+
+
+    </div>
+    </main>
+
+
+
+    <footer class="mt-auto py-3">
+        <div class="container-fluid iw-footer-container">
+
+            <div class="row iw-footer-row">
+
+                <!-- size to occupy all available space except whats used by other col in this row -->
+                
+
+
+                <!-- size auto and keep right-->
+                
+
+            </div>
+        </div>
+    </footer>
+
+
+
+
+
+    <script src="/Scripts/jquery-3.7.1.js"></script>
+
+
+    <script src="/Scripts/modernizr-2.8.3.js"></script>
+
+    <script src="/Scripts/bootstrap.bundle.min.js"></script>
+
+
+    <script src="/Scripts/iw.global.js"></script>
+
+    
+
+
+
+
+
+
+    
+    
+    <script type="text/javascript">
+
+        function InitGridcontrol() {
+
+            $('.iw-sauna-status').hide();
+
+            $('.iw-sauna-edit-mode').hide();
+            $('.iw-sauna-edit-sauna, .iw-sauna-cancel-sauna').on('click', function () {
+                var tr = $(this).parents('tr:first');
+                tr.find('.iw-sauna-edit-mode, .iw-sauna-display-mode').toggle();
+            });
+
+            $('.iw-sauna-edit-sauna').on('click', function () {
+                var tr = $(this).parents('tr:first');
+                tr.find('#deviceName').focus();
+                setTimeout(function () {
+                    $('.iw-sauna-action-button').blur();
+                }, 200);
+
+            });
+
+            $('.iw-sauna-save-sauna').on('click', function () {
+                var tr = $(this).parents('tr:first');
+                var deviceName = tr.find("#deviceName").val();
+                var saunaId = tr.find("#saunaId").val();
+                tr.find("#lbldeviceName").text(deviceName);
+                tr.find("#lblsaunaId").text(saunaId);
+                tr.find('.iw-sauna-edit-mode, .iw-sauna-display-mode').toggle();
+                var SaunaEditData =
+                {
+                    "saunaId": saunaId,
+                    "deviceName": deviceName
+                };
+                $.ajax({
+                    url: '/SaunaApp/UpdateSauna/',
+                    data: JSON.stringify({ sauna: SaunaEditData }),
+                    type: 'POST',
+                    dataType: 'json',
+                    contentType: 'application/json; charset=utf-8',
+                    // ReSharper disable UnusedParameter
+                    success: function (data) {
+                        // ReSharper restore UnusedParameter
+
+                        // logMessage('UpdateSauna(): data sent OK!');
+                        //alert(data);
+                    },
+                    // ReSharper disable UnusedParameter
+                    error: function (textStatus) { // function (xhr, ajaxOptions) {
+                        // ReSharper restore UnusedParameter
+                        try {
+                            // logAjaxError('UpdateSauna():  ', xhr, ajaxOptions);
+                            logError("UpdateSauna(): " + JSON.stringify(textStatus));
+                        } catch (ex) {
+                            logError('UpdateSauna(): error() exception !' + ex);
+                        }
+
+
+                    }
+                });
+
+            });
+        }
+
+
+
+
+
+        // model settings
+        var SettingsModel = {
+            Language: 'de',
+            StandByTime: parseInt('168')
+        };
+
+        var languages = new Array();
+        var currentLanguageIdx = 0;
+
+        // standby times combo box
+        var standbyTimes = new Array();
+        var currentStandbyIdx = 0;
+
+
+
+        function setLanguage(select) {
+            currentLanguageIdx = select.options.selectedIndex;
+            changeCurrentLanguage(false); // V 1.1 -> delay reload when changing language via buttons
+        }
+
+
+        function changeCurrentLanguage(delayedPost) {
+            var selectedLanguage = languages[currentLanguageIdx];
+            $('#iw-settings-combo-language').prop('selectedIndex', currentLanguageIdx);
+           //  $('#iw-settings-combo-language').selectmenu('refresh', true);
+
+
+            // alert("language: " + selectedLanguage["shortName"] + " - " + selectedLanguage["description"]);
+
+            SettingsModel.Language = selectedLanguage["shortName"];
+
+            // postSettingsChange(true); // V 1.1 -> delay reload when changing language via buttons
+            postLanguageChange(delayedPost);
+
+        }
+
+        // V 1.1 -> delay reload when changing language via buttons
+        var changeLanguageTimer;
+
+        function postLanguageChange(delayedPost) {
+            try {
+                    clearTimeout(changeLanguageTimer);
+
+                    changeLanguageTimer = setTimeout(function() {
+                        postSettingsChange(true);
+                    }, delayedPost ? 2000 : 50);
+
+            } catch (e) {
+
+                logError('postLanguageChange(): exception !' + e);
+
+            }
+        }
+
+
+
+
+        function setStandby(select) {
+            currentStandbyIdx = select.options.selectedIndex;
+            changeCurrentStandby();
+        }
+
+        function changeCurrentStandby() {
+            var selectedStandby = standbyTimes[currentStandbyIdx];
+            $('#iw-settings-combo-standby').prop('selectedIndex', currentStandbyIdx);
+            // $('#iw-settings-combo-standby').selectmenu('refresh', true);
+
+            // alert("standby: " + selectedStandby["time"] + " - " + selectedStandby["description"]);
+
+            SettingsModel.StandByTime = selectedStandby["time"];
+            postSettingsChange(false);
+
+
+        }
+
+
+        function postSettingsChange(languageChanged) {
+            try {
+                $.ajax({
+                    url: '/SaunaApp/PostSettingsChange',
+                    type: 'POST',
+                    data: JSON.stringify({ settings: SettingsModel }),
+                    dataType: 'json',
+                    contentType: 'application/json',
+                    success: function (data) {
+                        try {
+                            if (languageChanged == true) {
+                                var currentLocation = window.location.href;
+                                // clear history stack !
+                                var Backlen = history.length;
+                                history.go(-Backlen);
+                                window.location.href = currentLocation;
+                            }
+                        } catch (ex) {
+                            logError('postSettingsChange(): success() exception !' + ex);
+                        }
+                    },
+                    error: function(textStatus)  { // function (xhr, ajaxOptions) {
+                        // ReSharper restore UnusedParameter
+                        try {
+                            // logAjaxError('postSettingsChange():  ', xhr, ajaxOptions);
+                            logError("postSettingsChange(): error " + JSON.stringify(textStatus));
+                        } catch (ex) {
+                            logError('postSettingsChange(): error() exception !' + ex);
+                        }
+                    }
+                });
+
+            } catch (e) {
+                logError('postSettingsChange(): exception ' + e);
+            }
+        }
+
+
+
+
+        function initData() {
+            // language combo box
+
+
+            function addLanguage(shortName, description) {
+                languages[languages.length] = new Object();
+                languages[languages.length - 1]["shortName"] = shortName;
+                languages[languages.length - 1]["description"] = description;
+
+                $('#iw-settings-combo-language').append(
+                    // new Option(description)
+                    $('<option></option>').val(shortName).html(description)
+                );
+            }
+
+            addLanguage('de', 'Deutsch');
+            addLanguage('en', 'English');
+            addLanguage('fr', 'Français');
+            addLanguage('es', 'Español');
+            addLanguage('ru', 'Pусский');
+            addLanguage('pl', 'Polski');
+
+            try {
+                $('#iw-settings-combo-language').val(SettingsModel.Language);
+                $('#iw-settings-combo-language').selectmenu('refresh', true);
+                for (var langIdx = 0; langIdx < languages.length; langIdx++) {
+                    if (languages[langIdx]["shortName"] == SettingsModel.Language) {
+                        currentLanguageIdx = langIdx;
+                        break;
+                    }
+                }
+
+
+            } catch (e) {
+
+            }
+
+
+
+            function addStandby(time, description) {
+                standbyTimes[standbyTimes.length] = new Object();
+                standbyTimes[standbyTimes.length - 1]["time"] = time;
+                standbyTimes[standbyTimes.length - 1]["description"] = description;
+
+                $('#iw-settings-combo-standby').append(
+                    // new Option(description)
+                    $('<option></option>').val(time).html(description)
+                );
+            }
+
+            addStandby(1344, '8 Wochen');
+            addStandby(672, '4 Wochen');
+            addStandby(168, '1 Woche');
+            
+            addStandby(72, '3 Tage');
+            
+            addStandby(24, '1 Tag');
+            
+
+
+
+            try {
+                $('#iw-settings-combo-standby').val(SettingsModel.StandByTime);
+                $('#iw-settings-combo-standby').selectmenu('refresh', true);
+
+                for (var idx = 0; idx < standbyTimes.length; idx++) {
+                    if (standbyTimes[idx]["time"] == SettingsModel.StandByTime) {
+                        currentStandbyIdx = idx;
+                        break;
+                    }
+                }
+
+            } catch (e) {
+
+            }
+
+
+            function nextStandby() {
+                if (currentStandbyIdx < (standbyTimes.length - 1)) {
+                    currentStandbyIdx++;
+                    changeCurrentStandby();
+                }
+            }
+
+            function prevStandby() {
+                if (currentStandbyIdx > 0) {
+                    currentStandbyIdx--;
+                    changeCurrentStandby();
+                }
+            }
+
+
+
+            $('#iw-settings-standby-btn-up-div').on('click', function () {
+                prevStandby();
+            });
+
+            $('#iw-settings-standby-btn-down-div').on('click', function () {
+                nextStandby();
+            });
+
+
+
+
+
+        }
+
+
+
+
+        $(document).ready(function () {
+
+            initData();
+
+            InitGridcontrol();
+
+            $('.iw-settings-back-button').on('tap', function () {
+                /*window.location.href = "/SaunaApp";*/
+                history.go(-1);
+                return false;
+            }).on('click', function () {
+                /*window.location.href = "/SaunaApp";*/
+                history.go(-1);
+                return false;
+            });
+        });
+
+    </script>
+    
+    
+
+
+</body>
+</html>
