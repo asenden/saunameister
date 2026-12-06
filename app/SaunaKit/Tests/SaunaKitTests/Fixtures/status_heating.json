@@ -1,0 +1,9 @@
+{"mode": "sauna", "state": "heating", "connected": true,
+ "current_temperature": 62, "current_humidity": null, "target_temperature": 80,
+ "targets": {"sauna": 80, "sanarium": 60, "infrared": 45},
+ "hum_level": 0, "ir_level": 0, "scheduled_start": null,
+ "bathing_time": {"set": false, "hours": 2, "minutes": 15}, "remaining_minutes": null,
+ "light": {"on": false, "brightness": 10}, "sunset": {"on": false, "brightness": 3},
+ "session": {"id": 12, "started_at": "2026-12-06T17:50:00+01:00", "ready_at": null},
+ "forecast_ready_at": "2026-12-06T18:42:00+01:00",
+ "updated_at": "2026-12-06T17:56:10+01:00", "bridge_status": "ok"}

@@ -1,0 +1,8 @@
+{"id": 12, "started_at": "2026-12-06T17:50:00+01:00", "ended_at": "2026-12-06T19:20:00+01:00",
+ "mode": "sauna", "target": 80, "ready_at": "2026-12-06T18:38:00+01:00", "heatup_minutes": 48, "max_temperature": 82,
+ "points": [
+  {"at": "2026-12-06T17:50:00+01:00", "temperature": 21, "target": 80, "humidity": null},
+  {"at": "2026-12-06T18:10:00+01:00", "temperature": 52, "target": 80, "humidity": null},
+  {"at": "2026-12-06T18:38:00+01:00", "temperature": 80, "target": 80, "humidity": 12},
+  {"at": "2026-12-06T19:00:00+01:00", "temperature": 82, "target": 80, "humidity": 10}
+ ]}

@@ -1,0 +1,5 @@
+{"mode":"infrared","state":"off","connected":true,"current_temperature":null,"current_humidity":null,
+ "target_temperature":45,"targets":{"sauna":60,"sanarium":60,"infrared":45},"hum_level":0,"ir_level":10,
+ "scheduled_start":null,"bathing_time":{"set":false,"hours":0,"minutes":30},"remaining_minutes":null,
+ "light":{"on":false,"brightness":10},"sunset":{"on":true,"brightness":10},"session":null,
+ "forecast_ready_at":null,"updated_at":"2026-12-06T23:08:23+01:00","bridge_status":"ok"}

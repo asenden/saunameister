@@ -9,7 +9,11 @@ let package = Package(
     ],
     targets: [
         .target(name: "SaunaKit"),
-        .testTarget(name: "SaunaKitTests", dependencies: ["SaunaKit"]),
+        .testTarget(
+            name: "SaunaKitTests",
+            dependencies: ["SaunaKit"],
+            resources: [.copy("Fixtures")]
+        ),
     ],
     swiftLanguageModes: [.v6]
 )
