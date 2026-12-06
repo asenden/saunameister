@@ -137,3 +137,55 @@ def test_consume_returns_nonce_once(guard):
     assert guard.consume(1, c.id, "register") == c.nonce
     with pytest.raises(InvalidChallenge):
         guard.consume(1, c.id, "register")
+
+
+def test_lock_lasts_15_min_from_fifth_failure_in_window(guard, clock):
+    t0 = clock.now()
+
+    def at(seconds, exc):
+        clock.advance(seconds - (clock.now() - t0).total_seconds())
+        c = guard.new_challenge(1)
+        with pytest.raises(exc):
+            guard.check_pin(1, c.id, "0000")
+
+    for s in (0, 60, 120, 180):
+        at(s, WrongPin)
+    at(14 * 60 + 59, StartLocked)
+    for s in (15 * 60 + 30, 29 * 60 + 58):
+        clock.advance(s - (clock.now() - t0).total_seconds())
+        assert guard.locked_until() == t0 + timedelta(minutes=29, seconds=59)
+    clock.advance(2)
+    assert guard.locked_until() is None
+
+
+def test_locked_attempt_consumes_challenge(guard, store, clock):
+    lock(guard)
+    c = guard.new_challenge(1)
+    with pytest.raises(StartLocked):
+        guard.check_pin(1, c.id, "2468")
+    assert store.consume_challenge(c.id, 1, "start", clock.now()) is None
+
+
+def test_concurrent_guesses_limited_to_five(guard, store, clock):
+    import threading
+
+    n = 12
+    challenges = [guard.new_challenge(1) for _ in range(n)]
+    barrier = threading.Barrier(n)
+    results = []
+
+    def attempt(c):
+        barrier.wait()
+        try:
+            guard.check_pin(1, c.id, "0000")
+        except (WrongPin, StartLocked) as e:
+            results.append(type(e))
+
+    threads = [threading.Thread(target=attempt, args=(c,)) for c in challenges]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(results) == n
+    assert results.count(WrongPin) <= 4
+    assert store.pin_failures_since(clock.now() - timedelta(hours=1)) == 5

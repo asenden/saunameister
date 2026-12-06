@@ -5,6 +5,7 @@ The guard never talks to Klafs; a wrong PIN therefore can never reach it.
 
 import hmac
 import secrets
+import threading
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
@@ -52,6 +53,7 @@ class StartGuard:
         self._store = store
         self._settings = settings
         self._clock = clock
+        self._lock = threading.Lock()
 
     def new_challenge(self, device_id: int, purpose: Purpose = "start") -> Challenge:
         challenge = Challenge(
@@ -71,28 +73,39 @@ class StartGuard:
         return nonce
 
     def locked_until(self) -> datetime | None:
+        """Start is locked for 15 min from the failure that completes 5 within 15 min."""
         window = timedelta(minutes=PIN_LOCK_MINUTES)
-        times = self._store.pin_failure_times_since(self._clock.now() - window)
-        if len(times) < PIN_MAX_FAILURES:
-            return None
-        return times[-PIN_MAX_FAILURES] + window
+        now = self._clock.now()
+        times = self._store.pin_failure_times_since(now - 2 * window)
+        locking = [
+            f
+            for f in times
+            if f > now - window
+            and sum(1 for g in times if f - window <= g <= f) >= PIN_MAX_FAILURES
+        ]
+        return max(locking) + window if locking else None
 
     def check_pin(
         self, device_id: int, challenge_id: str, pin: str | None, purpose: Purpose = "start"
     ) -> None:
-        until = self.locked_until()
-        if until is not None:
-            raise StartLocked(until)
-        self.consume(device_id, challenge_id, purpose)  # every attempt burns the challenge
-        expected = self._settings.klafs_pin.encode("utf-8")
-        if pin and hmac.compare_digest(pin.encode("utf-8"), expected):
-            self._store.clear_pin_failures()
-            return
-        self._store.add_pin_failure(self._clock.now())
-        until = self.locked_until()
-        if until is not None:
-            raise StartLocked(until)
-        failures = self._store.pin_failures_since(
-            self._clock.now() - timedelta(minutes=PIN_LOCK_MINUTES)
-        )
-        raise WrongPin(PIN_MAX_FAILURES - failures)
+        # One lock around the whole check-then-record sequence, so concurrent
+        # attempts cannot all pass the lockout check before a failure is recorded.
+        with self._lock:
+            until = self.locked_until()
+            if until is not None:
+                # every attempt burns the challenge, locked or not
+                self._store.consume_challenge(challenge_id, device_id, purpose, self._clock.now())
+                raise StartLocked(until)
+            self.consume(device_id, challenge_id, purpose)
+            expected = self._settings.klafs_pin.encode("utf-8")
+            if pin and hmac.compare_digest(pin.encode("utf-8"), expected):
+                self._store.clear_pin_failures()
+                return
+            self._store.add_pin_failure(self._clock.now())
+            until = self.locked_until()
+            if until is not None:
+                raise StartLocked(until)
+            failures = self._store.pin_failures_since(
+                self._clock.now() - timedelta(minutes=PIN_LOCK_MINUTES)
+            )
+            raise WrongPin(PIN_MAX_FAILURES - failures)
