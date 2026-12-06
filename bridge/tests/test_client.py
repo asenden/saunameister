@@ -177,3 +177,24 @@ async def test_add_program_payload(client, mock_klafs, fixtures_dir):
     assert body["have_light"] is True and body["have_colorlight"] is False
     assert body["have_sunset"] is True and body["color"] == 0
     assert body["sunset_brightness"] == 3
+
+
+async def test_sticky_auth_failure_traceback_does_not_grow(client, mock_klafs):
+    def depth(exc: BaseException) -> int:
+        n, tb = 0, exc.__traceback__
+        while tb is not None:
+            n, tb = n + 1, tb.tb_next
+        return n
+
+    mock_klafs.login_fails(body="Ungültige Anmeldung")
+    with pytest.raises(KlafsAuthError) as first:
+        await client.get_status()
+    with pytest.raises(KlafsAuthError) as second:
+        await client.stop()
+    baseline = depth(second.value)
+    for _ in range(20):
+        with pytest.raises(KlafsAuthError) as e:
+            await client.get_status()
+    assert e.value is first.value
+    assert depth(e.value) <= baseline
+    assert mock_klafs.login_posts == 1

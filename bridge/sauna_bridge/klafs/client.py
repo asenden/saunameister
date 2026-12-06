@@ -75,7 +75,7 @@ class KlafsClient:
 
     async def _login_locked(self) -> None:
         if self._auth_failure:
-            raise self._auth_failure
+            raise self._auth_failure.with_traceback(None)
         try:
             self._http.cookies.clear()
             page = await self._http.get(LOGIN_PATH)
@@ -98,11 +98,11 @@ class KlafsClient:
         text = resp.text.lower()
         kind = "account_locked" if any(m in text for m in _LOCKED_MARKERS) else "bad_credentials"
         self._auth_failure = KlafsAuthError(kind)
-        raise self._auth_failure
+        raise self._auth_failure.with_traceback(None)
 
     async def _ensure_login(self) -> None:
         if self._auth_failure:
-            raise self._auth_failure
+            raise self._auth_failure.with_traceback(None)
         if self._logged_in():
             return
         async with self._lock:
