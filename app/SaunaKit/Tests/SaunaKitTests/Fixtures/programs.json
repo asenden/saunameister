@@ -1,6 +1,6 @@
 [
  {
-  "id": 1,
+  "id": "1a3d7528-5a50-4a18-ac68-75701052aa96",
   "name": "Finnische Sauna",
   "mode": "sauna",
   "temperature": 90,
@@ -9,7 +9,7 @@
   "is_default": true
  },
  {
-  "id": 2,
+  "id": "1a3d7528-5b50-4a18-ac68-75701052aa97",
   "name": "Classic",
   "mode": "sauna",
   "temperature": 80,
@@ -18,7 +18,7 @@
   "is_default": false
  },
  {
-  "id": 3,
+  "id": "1a3d7528-5c50-4a18-ac68-75701052aa98",
   "name": "Kurzbesuch",
   "mode": "sauna",
   "temperature": 70,
@@ -27,7 +27,7 @@
   "is_default": false
  },
  {
-  "id": 4,
+  "id": "1a3d7528-5d50-4a18-ac68-75701052aa99",
   "name": "Aufguss",
   "mode": "sauna",
   "temperature": 85,
@@ -36,7 +36,7 @@
   "is_default": false
  },
  {
-  "id": 5,
+  "id": "1a3d7528-5e50-4a18-ac68-75701052aa9a",
   "name": "Sanft",
   "mode": "sauna",
   "temperature": 60,
@@ -45,7 +45,7 @@
   "is_default": false
  },
  {
-  "id": 6,
+  "id": "1a3d7528-5f50-4a18-ac68-75701052aa9b",
   "name": "Abendsauna",
   "mode": "sauna",
   "temperature": 75,
@@ -54,7 +54,7 @@
   "is_default": false
  },
  {
-  "id": 7,
+  "id": "1a3d7528-6050-4a18-ac68-75701052aa9c",
   "name": "Heiss und trocken",
   "mode": "sauna",
   "temperature": 95,
@@ -63,7 +63,7 @@
   "is_default": false
  },
  {
-  "id": 8,
+  "id": "1a3d7528-6150-4a18-ac68-75701052aa9d",
   "name": "Wochenende",
   "mode": "sauna",
   "temperature": 82,
@@ -72,7 +72,7 @@
   "is_default": false
  },
  {
-  "id": 9,
+  "id": "1a3d7528-6250-4a18-ac68-75701052aa9e",
   "name": "Sanarium Standard",
   "mode": "sanarium",
   "temperature": 55,
@@ -81,7 +81,7 @@
   "is_default": true
  },
  {
-  "id": 10,
+  "id": "1a3d7528-6350-4a18-ac68-75701052aa9f",
   "name": "Mild",
   "mode": "sanarium",
   "temperature": 45,
@@ -90,7 +90,7 @@
   "is_default": false
  },
  {
-  "id": 11,
+  "id": "1a3d7528-6450-4a18-ac68-75701052aaa0",
   "name": "Kräuter",
   "mode": "sanarium",
   "temperature": 50,
@@ -99,7 +99,7 @@
   "is_default": false
  },
  {
-  "id": 12,
+  "id": "1a3d7528-6550-4a18-ac68-75701052aaa1",
   "name": "Feuchtwarm",
   "mode": "sanarium",
   "temperature": 60,
@@ -108,7 +108,7 @@
   "is_default": false
  },
  {
-  "id": 13,
+  "id": "1a3d7528-6650-4a18-ac68-75701052aaa2",
   "name": "Morgenfrisch",
   "mode": "sanarium",
   "temperature": 48,
@@ -117,7 +117,7 @@
   "is_default": false
  },
  {
-  "id": 14,
+  "id": "1a3d7528-6750-4a18-ac68-75701052aaa3",
   "name": "Entspannung",
   "mode": "sanarium",
   "temperature": 52,
@@ -126,7 +126,7 @@
   "is_default": false
  },
  {
-  "id": 15,
+  "id": "1a3d7528-6850-4a18-ac68-75701052aaa4",
   "name": "Intensiv",
   "mode": "sanarium",
   "temperature": 65,
@@ -135,7 +135,7 @@
   "is_default": false
  },
  {
-  "id": 16,
+  "id": "1a3d7528-6950-4a18-ac68-75701052aaa5",
   "name": "Kurz und mild",
   "mode": "sanarium",
   "temperature": 42,
@@ -144,7 +144,7 @@
   "is_default": false
  },
  {
-  "id": 17,
+  "id": "1a3d7528-6a50-4a18-ac68-75701052aaa6",
   "name": "Infrarot Standard",
   "mode": "infrared",
   "temperature": 45,
@@ -153,7 +153,7 @@
   "is_default": true
  },
  {
-  "id": 18,
+  "id": "1a3d7528-6b50-4a18-ac68-75701052aaa7",
   "name": "Tiefenwärme",
   "mode": "infrared",
   "temperature": 55,
@@ -162,7 +162,7 @@
   "is_default": false
  },
  {
-  "id": 19,
+  "id": "1a3d7528-6c50-4a18-ac68-75701052aaa8",
   "name": "Sanft",
   "mode": "infrared",
   "temperature": 35,
@@ -171,7 +171,7 @@
   "is_default": false
  },
  {
-  "id": 20,
+  "id": "1a3d7528-6d50-4a18-ac68-75701052aaa9",
   "name": "Rücken",
   "mode": "infrared",
   "temperature": 50,
@@ -180,7 +180,7 @@
   "is_default": false
  },
  {
-  "id": 21,
+  "id": "1a3d7528-6e50-4a18-ac68-75701052aaaa",
   "name": "Kurz",
   "mode": "infrared",
   "temperature": 40,

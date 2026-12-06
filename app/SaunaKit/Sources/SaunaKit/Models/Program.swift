@@ -1,7 +1,7 @@
 import Foundation
 
 public struct Program: Codable, Sendable, Equatable, Identifiable {
-    public var id: Int
+    public var id: String
     public var name: String
     public var mode: Mode
     public var temperature: Int
@@ -9,7 +9,7 @@ public struct Program: Codable, Sendable, Equatable, Identifiable {
     public var irLevel: Int
     public var isDefault: Bool
 
-    public init(id: Int, name: String, mode: Mode, temperature: Int, humLevel: Int, irLevel: Int, isDefault: Bool) {
+    public init(id: String, name: String, mode: Mode, temperature: Int, humLevel: Int, irLevel: Int, isDefault: Bool) {
         self.id = id
         self.name = name
         self.mode = mode

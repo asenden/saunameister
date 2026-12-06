@@ -42,6 +42,7 @@ import Testing
     #expect(ps.count == 21)
     #expect(ps.filter { $0.mode == .sauna }.count == 8 && ps.filter { $0.mode == .sanarium }.count == 8 && ps.filter { $0.mode == .infrared }.count == 5)
     for mode in Mode.allCases { #expect(ps.filter { $0.mode == mode && $0.isDefault }.count == 1) }
+    #expect(Set(ps.map(\.id)).count == 21 && ps[0].id == "1a3d7528-5a50-4a18-ac68-75701052aa96")
     #expect(ps[0].name == "Finnische Sauna" && ps[0].temperature == 90 && ps[0].humLevel == 0)
 }
 
