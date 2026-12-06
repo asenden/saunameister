@@ -1,4 +1,5 @@
 import json
+import logging
 import sqlite3
 from datetime import UTC, datetime, timedelta
 
@@ -160,6 +161,69 @@ def test_credential_id_is_unique_even_across_revoked_devices(store, t0):
     # the failed insert leaves no open transaction behind: later writes still work
     assert store.add_passkey(d2, b"cid2", b"pub2", 0) > 0
     assert [p.credential_id for p in store.passkeys_for_device(d2)] == [b"cid2"]
+
+
+_OLD_PASSKEYS_SCHEMA = """
+CREATE TABLE passkeys (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    device_id INTEGER NOT NULL,
+    credential_id BLOB NOT NULL,
+    public_key BLOB NOT NULL,
+    sign_count INTEGER NOT NULL
+);
+CREATE INDEX idx_passkeys_cid ON passkeys(credential_id);
+"""
+
+
+def _old_db(path, rows=()):
+    db = sqlite3.connect(path)
+    db.executescript(_OLD_PASSKEYS_SCHEMA)
+    db.executemany(
+        "INSERT INTO passkeys (device_id, credential_id, public_key, sign_count)"
+        " VALUES (?, ?, ?, 0)",
+        rows,
+    )
+    db.commit()
+    db.close()
+
+
+def _passkey_indexes(path):
+    db = sqlite3.connect(path)
+    try:
+        rows = db.execute("PRAGMA index_list(passkeys)")
+        return {name: unique for _, name, unique, *_ in rows}
+    finally:
+        db.close()
+
+
+def test_old_non_unique_index_is_replaced_by_unique_one(tmp_path):
+    path = str(tmp_path / "old.db")
+    _old_db(path)
+    Store(path).close()
+    indexes = _passkey_indexes(path)
+    assert indexes.get("idx_passkeys_cid_unique") == 1
+    assert "idx_passkeys_cid" not in indexes
+
+
+def test_old_db_with_duplicates_still_starts(tmp_path, caplog):
+    path = str(tmp_path / "dup.db")
+    _old_db(path, [(1, b"cid", b"a"), (2, b"cid", b"b")])
+    with caplog.at_level(logging.WARNING, logger="sauna_bridge.store"):
+        s = Store(path)  # must not crash
+    try:
+        assert any("idx_passkeys_cid_unique" in r.getMessage() for r in caplog.records)
+        assert s.credential_id_registered(b"cid") is True
+    finally:
+        s.close()
+    assert "idx_passkeys_cid_unique" not in _passkey_indexes(path)
+
+
+def test_credential_id_registered_includes_revoked_devices(store, t0):
+    d = store.create_device("a", "p", "h", t0)
+    assert store.credential_id_registered(b"cid") is False
+    store.add_passkey(d, b"cid", b"pub", 0)
+    store.revoke_device(d)
+    assert store.credential_id_registered(b"cid") is True
 
 
 def test_has_passkeys_ignores_revoked_devices(store, t0):

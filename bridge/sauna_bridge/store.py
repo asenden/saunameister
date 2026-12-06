@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 import threading
 from dataclasses import dataclass
@@ -8,6 +9,9 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 
 from sauna_bridge.klafs.models import Mode, SaunaStatus
+
+
+log = logging.getLogger("sauna_bridge.store")
 
 
 class _Unset:
@@ -81,7 +85,6 @@ CREATE TABLE IF NOT EXISTS passkeys (
     public_key BLOB NOT NULL,
     sign_count INTEGER NOT NULL
 );
-CREATE UNIQUE INDEX IF NOT EXISTS idx_passkeys_cid ON passkeys(credential_id);
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     at TEXT NOT NULL,
@@ -90,6 +93,10 @@ CREATE TABLE IF NOT EXISTS events (
     detail TEXT NOT NULL DEFAULT ''
 );
 """
+
+_PASSKEY_CID_UNIQUE = (
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_passkeys_cid_unique ON passkeys(credential_id)"
+)
 
 _PUSH_COLUMNS = ("apns_token", "push_to_start_token", "activity_token")
 
@@ -215,6 +222,22 @@ class Store:
         with self._lock:
             self._db.executescript(_SCHEMA)
             self._db.commit()
+            self._ensure_unique_credential_ids()
+
+    def _ensure_unique_credential_ids(self) -> None:
+        """Replaces the old non-unique credential_id index by a unique one.
+
+        A database that already holds duplicates keeps its old index and only logs a
+        warning: PasskeyService checks for duplicates itself before every insert.
+        """
+        try:
+            self._db.execute(_PASSKEY_CID_UNIQUE)
+        except sqlite3.IntegrityError as e:
+            self._db.rollback()
+            log.warning("could not create idx_passkeys_cid_unique (duplicate passkeys?): %s", e)
+            return
+        self._db.execute("DROP INDEX IF EXISTS idx_passkeys_cid")
+        self._db.commit()
 
     def close(self) -> None:
         self._db.close()
@@ -461,6 +484,11 @@ class Store:
             (cid,),
         )
         return _passkey(r) if r else None
+
+    def credential_id_registered(self, cid: bytes) -> bool:
+        """True if any device, revoked ones included, ever registered this credential id."""
+        r = self._one("SELECT 1 FROM passkeys WHERE credential_id = ? LIMIT 1", (cid,))
+        return r is not None
 
     def passkeys_for_device(self, device_id: int) -> list[PasskeyRow]:
         rows = self._all("SELECT * FROM passkeys WHERE device_id = ? ORDER BY id", (device_id,))

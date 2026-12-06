@@ -78,6 +78,9 @@ class PasskeyService:
             )
         except WebAuthnException as e:
             raise PasskeyInvalid(str(e)) from e
+        # primary guard: a credential id copied from another (even revoked) device is refused
+        if self._store.credential_id_registered(verified.credential_id):
+            raise PasskeyInvalid("credential id already registered")
         try:
             return self._store.add_passkey(
                 device_id,
@@ -86,7 +89,7 @@ class PasskeyService:
                 verified.sign_count,
             )
         except sqlite3.IntegrityError as e:
-            # credential_id is unique (revoked devices included): a copied id is rejected
+            # backstop for a concurrent duplicate: the unique index refuses it
             raise PasskeyInvalid("credential id already registered") from e
 
     def authentication_options(self, device_id: int) -> tuple[Challenge, str]:

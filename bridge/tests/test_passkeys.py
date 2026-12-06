@@ -259,3 +259,20 @@ def test_duplicate_credential_id_rejected(
         register(passkeys, guard, attacker, device_id=attacker_device)
     assert store.passkeys_for_device(attacker_device) == []
     assert [p.credential_id for p in store.passkeys_for_device(1)] == [victim_id]
+
+
+def test_duplicate_check_happens_before_insert(
+    passkeys, guard, store, clock, registered_soft_device, monkeypatch
+):
+    """The application-level check is the primary guard, independent of the unique index."""
+    attacker_device = store.create_device("iPad", "Fremd", "hash-2", clock.now())
+
+    def must_not_insert(*_):
+        raise AssertionError("add_passkey called for a duplicate credential id")
+
+    monkeypatch.setattr(store, "add_passkey", must_not_insert)
+    with pytest.raises(PasskeyInvalid):
+        register(
+            passkeys, guard, CopiedCredentialDevice(registered_soft_device.credential_id),
+            device_id=attacker_device,
+        )
