@@ -855,15 +855,18 @@ async def test_revoke_unknown_device(api, auth_headers):
     assert r.status_code == 404 and r.json()["error"] == "not_found"
 
 
+APNS_1, ACT_1, PTS_1 = "a1" * 32, "ac" * 32, "b5" * 32
+
+
 async def test_push_registration(api, auth_headers, container, me, notifier):
     r = await api.put(
         "/api/v1/devices/me/push",
-        json={"apns_token": "apns-1", "activity_token": "act-1", "prefs": {"ready": False}},
+        json={"apns_token": APNS_1, "activity_token": ACT_1, "prefs": {"ready": False}},
         headers=auth_headers,
     )
     assert r.status_code == 204 and notifier.refreshed == [me[0]]
     dev = container.store.list_devices()[0]
-    assert dev.apns_token == "apns-1" and dev.activity_token == "act-1"
+    assert dev.apns_token == APNS_1 and dev.activity_token == ACT_1
     assert dev.push_to_start_token is None
     assert dev.prefs["ready"] is False and dev.prefs["start_failed"] is True
 
@@ -871,13 +874,39 @@ async def test_push_registration(api, auth_headers, container, me, notifier):
 async def test_push_registration_partial_update_keeps_other_fields(
     api, auth_headers, container
 ):
-    await api.put("/api/v1/devices/me/push", json={"apns_token": "a",
+    await api.put("/api/v1/devices/me/push", json={"apns_token": APNS_1,
                   "prefs": {"ready": False}}, headers=auth_headers)
-    await api.put("/api/v1/devices/me/push", json={"push_to_start_token": "p",
+    await api.put("/api/v1/devices/me/push", json={"push_to_start_token": PTS_1,
                   "prefs": {"not_rising": False}}, headers=auth_headers)
     dev = container.store.list_devices()[0]
-    assert dev.apns_token == "a" and dev.push_to_start_token == "p"
+    assert dev.apns_token == APNS_1 and dev.push_to_start_token == PTS_1
     assert dev.prefs["ready"] is False and dev.prefs["not_rising"] is False
+
+
+@pytest.mark.parametrize("field", ["apns_token", "push_to_start_token", "activity_token"])
+@pytest.mark.parametrize(
+    "value",
+    ["../../evil?x=", "ab" * 15, "a" * 201, "zz" * 32, "ab" * 32 + "\n", "ab" * 16 + "/x"],
+)
+async def test_push_registration_rejects_malformed_token(
+    api, auth_headers, container, notifier, field, value
+):
+    r = await api.put("/api/v1/devices/me/push", json={field: value}, headers=auth_headers)
+    assert r.status_code == 422 and r.json()["error"] == "invalid_value"
+    assert r.json()["detail"] == f"Ungültiges Push-Token für „{field}“."
+    assert getattr(container.store.list_devices()[0], field) is None
+    assert notifier.refreshed == []
+
+
+async def test_push_registration_accepts_token_bounds_and_null(api, auth_headers, container):
+    for value in ("aB" * 16, "f" * 200):
+        r = await api.put(
+            "/api/v1/devices/me/push", json={"apns_token": value}, headers=auth_headers
+        )
+        assert r.status_code == 204
+        assert container.store.list_devices()[0].apns_token == value
+    r = await api.put("/api/v1/devices/me/push", json={"apns_token": None}, headers=auth_headers)
+    assert r.status_code == 204 and container.store.list_devices()[0].apns_token is None
 
 
 async def test_push_registration_rejects_unknown_pref(api, auth_headers, notifier):

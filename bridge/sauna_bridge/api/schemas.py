@@ -1,11 +1,13 @@
 """Request bodies and JSON views of the API. Times leave the API in the display timezone."""
 
 from datetime import datetime, tzinfo
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import AfterValidator, BaseModel
+from pydantic_core import PydanticCustomError
 
 from sauna_bridge.klafs.models import Light, Program, SaunaStatus
+from sauna_bridge.notify.apns import is_valid_push_token
 from sauna_bridge.store import DeviceRow, Point, SessionRow
 
 # --- requests ------------------------------------------------------------------------
@@ -64,10 +66,19 @@ class NameIn(BaseModel):
     name: str
 
 
+def _push_token(value: str) -> str:
+    if not is_valid_push_token(value):
+        raise PydanticCustomError("invalid_push_token", "Ungültiges Push-Token")
+    return value
+
+
+PushToken = Annotated[str, AfterValidator(_push_token)]
+
+
 class PushIn(BaseModel):
-    apns_token: str | None = None
-    push_to_start_token: str | None = None
-    activity_token: str | None = None
+    apns_token: PushToken | None = None
+    push_to_start_token: PushToken | None = None
+    activity_token: PushToken | None = None
     prefs: dict[str, bool] | None = None
 
 

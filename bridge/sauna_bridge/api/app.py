@@ -123,6 +123,8 @@ def _validation_detail(e: RequestValidationError) -> str:
         return "Ungültige Anfrage: JSON-Inhalt fehlt oder ist fehlerhaft."
     if first.get("type") == "missing":
         return f"Angabe „{field}“ fehlt."
+    if first.get("type") == "invalid_push_token":
+        return f"Ungültiges Push-Token für „{field}“."
     return f"Ungültiger Wert für „{field}“."
 
 

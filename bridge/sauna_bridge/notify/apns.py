@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -24,6 +25,9 @@ _HOSTS = {
     "sandbox": "https://api.sandbox.push.apple.com",
     "production": "https://api.push.apple.com",
 }
+# APNs device / push-to-start / activity tokens are hex strings; anything else never
+# reaches a URL path
+PUSH_TOKEN_RE = re.compile(r"[0-9a-fA-F]{32,200}")
 JWT_REUSE = timedelta(minutes=50)
 TIMEOUT_SECONDS = 10.0
 
@@ -34,8 +38,12 @@ class ApnsResult:
     reason: str | None
 
 
+def is_valid_push_token(token: str) -> bool:
+    return PUSH_TOKEN_RE.fullmatch(token) is not None
+
+
 def _short(token: str) -> str:
-    return token[:8] + "…"
+    return repr(token[:8]) + "…"
 
 
 class ApnsClient:
@@ -90,6 +98,9 @@ class ApnsClient:
         """Send one push. Never raises: failures come back as an ApnsResult and are logged."""
         if not self.enabled:
             return ApnsResult(0, "disabled")
+        if not is_valid_push_token(token):
+            log.warning("refusing APNs %s push to malformed token %s", push_type, _short(token))
+            return ApnsResult(0, "invalid_token")
         try:
             bearer = self._bearer()
         except Exception:

@@ -32,6 +32,8 @@ STALE_AFTER = timedelta(seconds=180)
 DISMISS_AFTER = timedelta(seconds=300)
 WIDGET_MIN_INTERVAL = timedelta(minutes=5)
 BAD_TOKEN_REASONS = frozenset({"BadDeviceToken", "Unregistered", "ExpiredToken"})
+# results after which a token is useless and has been cleared from the store
+_DEAD_TOKEN_REASONS = BAD_TOKEN_REASONS | {"invalid_token"}
 _LOGIN_FAILED_STATES = frozenset({"klafs_login_failed", "klafs_account_locked"})
 
 
@@ -102,6 +104,8 @@ class Dispatcher:
         self._last: tuple[SaunaStatus, datetime | None] | None = None
         self._activity_sent: dict[str, _Sent] = {}
         self._widget_sent: _Sent | None = None
+        # activity token -> "end" payload, kept until APNs accepts it or the token is dead
+        self._pending_end: dict[str, dict[str, Any]] = {}
         self._login_failed = False
 
     # --- public API --------------------------------------------------------------------
@@ -121,7 +125,6 @@ class Dispatcher:
         content = self._content_state(status, forecast, session)
 
         sends: list[Coroutine[Any, Any, None]] = []
-        ended_tokens: list[str] = []
 
         if (started := kinds.get(EventKind.SESSION_STARTED)) is not None:
             target = started.detail.get("target", status.target_temperature)
@@ -150,14 +153,17 @@ class Dispatcher:
             }
             for d in devices:
                 if d.activity_token:
-                    ended_tokens.append(d.activity_token)
-                    sends.append(self._send(d.activity_token, payload, "liveactivity", 10))
+                    self._pending_end[d.activity_token] = payload
         elif session is not None or status.is_active:
             for d in devices:
-                if d.activity_token:
+                if d.activity_token and d.activity_token not in self._pending_end:
                     priority = self._update_priority(d.activity_token, status, now)
                     if priority is not None:
                         sends.append(self._send_update(d.activity_token, status, content, priority))
+
+        # (re)send every end that has not been accepted yet
+        for token, end_payload in list(self._pending_end.items()):
+            sends.append(self._send_end(token, end_payload))
 
         if self._widget_due(status, now):
             self._widget_sent = _Sent(status.state, status.current_temperature, now)
@@ -182,12 +188,6 @@ class Dispatcher:
 
         await self._gather(sends)
 
-        for token in ended_tokens:
-            # clear_token only matches this exact token, so a token the app registered
-            # meanwhile (new activity) survives
-            self._activity_sent.pop(token, None)
-            self._store.clear_token(token)
-
     async def on_bridge_status(self, bs: BridgeStatus) -> None:
         if bs in _LOGIN_FAILED_STATES:
             if not self._login_failed:
@@ -206,7 +206,11 @@ class Dispatcher:
         if session is None:
             return
         device = next((d for d in self._devices() if d.id == device_id), None)
-        if device is None or not device.activity_token:
+        if (
+            device is None
+            or not device.activity_token
+            or device.activity_token in self._pending_end
+        ):
             return
         status, forecast = self._last
         content = self._content_state(status, forecast, session)
@@ -275,6 +279,19 @@ class Dispatcher:
         if result is not None and result.status == 200:
             self._activity_sent[token] = _Sent(status.state, status.current_temperature, now)
 
+    async def _send_end(self, token: str, payload: dict[str, Any]) -> None:
+        result = await self._deliver(token, payload, "liveactivity", 10)
+        if result is None:
+            return  # unexpected error: keep it pending, retry on the next poll
+        if result.status == 200:
+            # clear_token only matches this exact token, so a token the app registered
+            # meanwhile (new activity) survives
+            self._store.clear_token(token)
+        elif not self._is_dead(result):
+            return  # network error, 429, 5xx, ...: keep it pending
+        self._pending_end.pop(token, None)
+        self._activity_sent.pop(token, None)
+
     async def _alert(self, kind: str, devices: list[DeviceRow], **fmt: Any) -> None:
         try:
             k = AlertKind(kind)
@@ -299,14 +316,18 @@ class Dispatcher:
         """Send one push; clears dead tokens. Never raises."""
         try:
             result = await self._apns.send(token, payload, push_type=push_type, priority=priority)
-            if result.status == 410 or result.reason in BAD_TOKEN_REASONS:
-                log.info("APNs token %s… is no longer valid, clearing it", token[:8])
+            if self._is_dead(result):
+                log.info("APNs token %r… is no longer valid, clearing it", token[:8])
                 self._activity_sent.pop(token, None)
                 self._store.clear_token(token)
             return result
         except Exception:
             log.exception("APNs %s push failed", push_type)
             return None
+
+    @staticmethod
+    def _is_dead(result: ApnsResult) -> bool:
+        return result.status == 410 or result.reason in _DEAD_TOKEN_REASONS
 
     @staticmethod
     async def _gather(coros: Iterable[Awaitable[None]]) -> None:

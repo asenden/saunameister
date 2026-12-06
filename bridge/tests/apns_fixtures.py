@@ -160,6 +160,11 @@ def sent(mock_apns) -> Sent:
     return Sent(mock_apns)
 
 
+def tok(label: str) -> str:
+    """A valid (hex, 64 chars) push token that still reads like its label: tok("ACT")."""
+    return label.encode().hex().ljust(64, "0")
+
+
 def paired(store: Store, **push) -> int:
     """Create a paired device and set its push tokens / prefs."""
     device_id = store.create_device(
