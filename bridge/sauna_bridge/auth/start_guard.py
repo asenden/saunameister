@@ -59,7 +59,9 @@ class StartGuard:
             nonce=secrets.token_bytes(32),
             expires_at=self._clock.now() + timedelta(seconds=CHALLENGE_TTL_SECONDS),
         )
-        self._store.add_challenge(challenge.id, device_id, purpose, challenge.nonce, challenge.expires_at)
+        self._store.add_challenge(
+            challenge.id, device_id, purpose, challenge.nonce, challenge.expires_at
+        )
         return challenge
 
     def consume(self, device_id: int, challenge_id: str, purpose: Purpose) -> bytes:
@@ -83,7 +85,7 @@ class StartGuard:
             raise StartLocked(until)
         self.consume(device_id, challenge_id, purpose)  # every attempt burns the challenge
         expected = self._settings.klafs_pin.encode("utf-8")
-        if pin and hmac.compare_digest((pin).encode("utf-8"), expected):
+        if pin and hmac.compare_digest(pin.encode("utf-8"), expected):
             self._store.clear_pin_failures()
             return
         self._store.add_pin_failure(self._clock.now())
