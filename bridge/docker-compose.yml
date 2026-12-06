@@ -1,0 +1,18 @@
+services:
+  sauna-bridge:
+    build: .
+    image: sauna-bridge
+    container_name: sauna-bridge
+    platform: linux/amd64
+    env_file: .env
+    environment:
+      TZ: Europe/Berlin
+      DB_PATH: /data/bridge.db
+      APNS_KEY_PATH: /run/secrets/apns.p8
+    volumes:
+      - ./data:/data
+      - ./secrets/apns.p8:/run/secrets/apns.p8:ro
+    # only the DSM reverse proxy on the NAS itself can reach the bridge
+    ports:
+      - "127.0.0.1:8085:8080"
+    restart: unless-stopped

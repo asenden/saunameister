@@ -959,7 +959,7 @@ async def test_no_background_polling_when_disabled(container, fake_client):
 # --- CLI --------------------------------------------------------------------------------
 
 
-async def test_cli_serve_runs_uvicorn(monkeypatch, tmp_path):
+def test_cli_serve_runs_uvicorn(monkeypatch, tmp_path):
     import uvicorn
 
     from sauna_bridge.__main__ import main
@@ -968,15 +968,29 @@ async def test_cli_serve_runs_uvicorn(monkeypatch, tmp_path):
     monkeypatch.setenv("KLAFS_PASSWORD", "p")
     monkeypatch.setenv("KLAFS_PIN", "1234")
     monkeypatch.setenv("DB_PATH", str(tmp_path / "serve.db"))
-    seen = {}
+    monkeypatch.delenv("KLAFS_SAUNA_ID", raising=False)
+    seen = {"closed": 0}
 
-    def fake_run(app, **kwargs):
-        seen["app"], seen["kwargs"] = app, kwargs
+    async def fake_serve(self, sockets=None):
+        seen["config"] = self.config
+        transport = httpx.ASGITransport(app=self.config.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            seen["healthz"] = (await client.get("/healthz")).json()
+            seen["status"] = (await client.get("/api/v1/status")).status_code
 
-    monkeypatch.setattr(uvicorn, "run", fake_run)
+    original_aclose = Container.aclose
+
+    async def recording_aclose(self):
+        seen["closed"] += 1
+        await original_aclose(self)
+
+    monkeypatch.setattr(uvicorn.Server, "serve", fake_serve)
+    monkeypatch.setattr(Container, "aclose", recording_aclose)
     assert main(["serve"]) == 0
-    assert seen["kwargs"] == {"host": "0.0.0.0", "port": 8080, "proxy_headers": True}
-    transport = httpx.ASGITransport(app=seen["app"])
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-        assert (await client.get("/healthz")).json() == {"ok": True}
-        assert (await client.get("/api/v1/status")).status_code == 401
+    cfg = seen["config"]
+    assert (cfg.host, cfg.port, cfg.proxy_headers, cfg.forwarded_allow_ips) == (
+        "0.0.0.0", 8080, True, "*"
+    )
+    assert seen["healthz"] == {"ok": True}
+    assert seen["status"] == 401
+    assert seen["closed"] == 1
