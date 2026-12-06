@@ -1,0 +1,12 @@
+.env
+.env.*
+data/
+secrets/
+.venv/
+tests/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+Dockerfile
+docker-compose.yml
