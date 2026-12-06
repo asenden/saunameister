@@ -422,6 +422,10 @@ class Store:
         r = self._one("SELECT COUNT(*) AS n FROM pin_failures WHERE at >= ?", (_ts(at),))
         return r["n"]  # type: ignore[index]
 
+    def pin_failure_times_since(self, at: datetime) -> list[datetime]:
+        rows = self._all("SELECT at FROM pin_failures WHERE at >= ? ORDER BY at", (_ts(at),))
+        return [_dt(r["at"]) for r in rows]  # type: ignore[misc]
+
     def clear_pin_failures(self) -> None:
         self._write("DELETE FROM pin_failures")
 

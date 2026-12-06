@@ -155,3 +155,13 @@ def test_events(store, t0):
     store.log_event(t0 + timedelta(seconds=1), 3, "stop")
     e = store.last_event()
     assert (e.device_id, e.action, e.detail, e.at) == (3, "stop", "", t0 + timedelta(seconds=1))
+
+
+def test_pin_failure_times_since(store, t0):
+    store.add_pin_failure(t0)
+    store.add_pin_failure(t0 - timedelta(hours=1))
+    store.add_pin_failure(t0 - timedelta(minutes=5))
+    assert store.pin_failure_times_since(t0 - timedelta(minutes=15)) == [
+        t0 - timedelta(minutes=5),
+        t0,
+    ]
