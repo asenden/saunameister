@@ -126,17 +126,17 @@ def test_challenge_bound_to_device(guard):
 
 
 def test_challenge_bound_to_purpose(guard):
-    c = guard.new_challenge(1, "register")
+    c = guard.new_challenge(1, "register_pin")
     with pytest.raises(InvalidChallenge):
         guard.check_pin(1, c.id, "2468")
 
 
 def test_consume_returns_nonce_once(guard):
-    c = guard.new_challenge(1, "register")
+    c = guard.new_challenge(1, "register_webauthn")
     assert len(c.nonce) == 32
-    assert guard.consume(1, c.id, "register") == c.nonce
+    assert guard.consume(1, c.id, "register_webauthn") == c.nonce
     with pytest.raises(InvalidChallenge):
-        guard.consume(1, c.id, "register")
+        guard.consume(1, c.id, "register_webauthn")
 
 
 def test_lock_lasts_15_min_from_fifth_failure_in_window(guard, clock):

@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 from soft_webauthn import SoftWebauthnDevice
-from webauthn.helpers import base64url_to_bytes
+from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
 
 from sauna_bridge.auth.passkeys import PasskeyInvalid, PasskeyService, apple_app_site_association
 from sauna_bridge.auth.start_guard import InvalidChallenge, StartDenied, StartGuard, WrongPin
@@ -48,7 +48,7 @@ def soft_device():
 
 
 def register(passkeys, guard, device, device_id=1):
-    c = guard.new_challenge(device_id, "register")
+    c = guard.new_challenge(device_id, "register_pin")
     opts = json.loads(passkeys.registration_options(device_id, "Albrecht", c.id, "2468"))
     cred = device.create(to_create_options(opts), ORIGIN)
     return passkeys.verify_registration(device_id, opts["challenge_id"], to_json_credential(cred))
@@ -61,7 +61,7 @@ def registered_soft_device(passkeys, guard, soft_device):
 
 
 def test_register_then_start(passkeys, guard, soft_device):
-    c = guard.new_challenge(1, "register")
+    c = guard.new_challenge(1, "register_pin")
     opts = json.loads(passkeys.registration_options(1, "Albrecht", c.id, "2468"))
     cred = soft_device.create(to_create_options(opts), "https://sauna.jb23.myds.me")
     pk_id = passkeys.verify_registration(1, opts["challenge_id"], to_json_credential(cred))
@@ -71,7 +71,7 @@ def test_register_then_start(passkeys, guard, soft_device):
 
 
 def test_registration_requires_correct_pin(passkeys, guard):
-    c = guard.new_challenge(1, "register")
+    c = guard.new_challenge(1, "register_pin")
     with pytest.raises(WrongPin):
         passkeys.registration_options(1, "x", c.id, "0000")
 
@@ -102,7 +102,7 @@ def test_aasa(settings):
 
 
 def test_registration_options_shape(passkeys, guard, store):
-    c = guard.new_challenge(1, "register")
+    c = guard.new_challenge(1, "register_pin")
     opts = json.loads(passkeys.registration_options(1, "Albrecht", c.id, "2468"))
     assert opts["rp"] == {"id": "sauna.jb23.myds.me", "name": "Sauna"}
     assert base64url_to_bytes(opts["user"]["id"]) == b"1"
@@ -112,19 +112,19 @@ def test_registration_options_shape(passkeys, guard, store):
     assert opts["excludeCredentials"] == []
     # the WebAuthn challenge is the nonce of the new one-time register challenge
     assert store.consume_challenge(
-        opts["challenge_id"], 1, "register", datetime(2026, 12, 6, 16, 0, 0, tzinfo=UTC)
+        opts["challenge_id"], 1, "register_webauthn", datetime(2026, 12, 6, 16, 0, 0, tzinfo=UTC)
     ) == base64url_to_bytes(opts["challenge"])
 
 
 def test_registration_challenge_is_one_time(passkeys, guard):
-    c = guard.new_challenge(1, "register")
+    c = guard.new_challenge(1, "register_pin")
     passkeys.registration_options(1, "Albrecht", c.id, "2468")
     with pytest.raises(InvalidChallenge):
         passkeys.registration_options(1, "Albrecht", c.id, "2468")
 
 
 def test_existing_passkeys_are_excluded(passkeys, guard, registered_soft_device):
-    c = guard.new_challenge(1, "register")
+    c = guard.new_challenge(1, "register_pin")
     opts = json.loads(passkeys.registration_options(1, "Albrecht", c.id, "2468"))
     assert [base64url_to_bytes(e["id"]) for e in opts["excludeCredentials"]] == [
         registered_soft_device.credential_id
@@ -132,7 +132,7 @@ def test_existing_passkeys_are_excluded(passkeys, guard, registered_soft_device)
 
 
 def test_registration_with_wrong_origin_rejected(passkeys, guard, soft_device, store):
-    c = guard.new_challenge(1, "register")
+    c = guard.new_challenge(1, "register_pin")
     opts = json.loads(passkeys.registration_options(1, "Albrecht", c.id, "2468"))
     cred = soft_device.create(to_create_options(opts), "https://evil.example")
     with pytest.raises(PasskeyInvalid):
@@ -141,7 +141,7 @@ def test_registration_with_wrong_origin_rejected(passkeys, guard, soft_device, s
 
 
 def test_registration_without_user_verification_rejected(passkeys, guard, store):
-    c = guard.new_challenge(1, "register")
+    c = guard.new_challenge(1, "register_pin")
     opts = json.loads(passkeys.registration_options(1, "Albrecht", c.id, "2468"))
     cred = SoftWebauthnDevice().create(to_create_options(opts), ORIGIN)  # user present only
     with pytest.raises(PasskeyInvalid):
@@ -149,7 +149,7 @@ def test_registration_without_user_verification_rejected(passkeys, guard, store)
 
 
 def test_registration_needs_register_challenge(passkeys, guard, soft_device):
-    c = guard.new_challenge(1, "register")
+    c = guard.new_challenge(1, "register_pin")
     opts = json.loads(passkeys.registration_options(1, "Albrecht", c.id, "2468"))
     cred = soft_device.create(to_create_options(opts), ORIGIN)
     with pytest.raises(InvalidChallenge):
@@ -207,3 +207,25 @@ def test_malformed_credential_rejected(passkeys):
 
 def test_passkey_invalid_is_start_denied():
     assert issubclass(PasskeyInvalid, StartDenied)
+
+
+def test_pin_challenge_cannot_complete_registration(passkeys, guard, soft_device, store):
+    # a register_pin challenge never went through the PIN check in registration_options
+    c = guard.new_challenge(1, "register_pin")
+    opts = {
+        "rp": {"id": "sauna.jb23.myds.me", "name": "Sauna"},
+        "user": {"id": "MQ", "name": "x", "displayName": "x"},
+        "challenge": bytes_to_base64url(c.nonce),
+        "pubKeyCredParams": [{"type": "public-key", "alg": -7}],
+    }
+    cred = soft_device.create(to_create_options(opts), ORIGIN)
+    with pytest.raises(InvalidChallenge):
+        passkeys.verify_registration(1, c.id, to_json_credential(cred))
+    assert store.passkeys_for_device(1) == []
+
+
+def test_webauthn_challenge_cannot_serve_as_pin_challenge(passkeys, guard):
+    c = guard.new_challenge(1, "register_pin")
+    opts = json.loads(passkeys.registration_options(1, "Albrecht", c.id, "2468"))
+    with pytest.raises(InvalidChallenge):
+        passkeys.registration_options(1, "Albrecht", opts["challenge_id"], "2468")

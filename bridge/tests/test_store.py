@@ -113,7 +113,7 @@ def test_pair_failures_counted_since(store, t0):
 def test_challenge_single_use_and_bound_to_device(store, t0):
     store.add_challenge("c1", 1, "start", b"n", t0 + timedelta(seconds=60))
     assert store.consume_challenge("c1", 2, "start", t0) is None
-    assert store.consume_challenge("c1", 1, "register", t0) is None
+    assert store.consume_challenge("c1", 1, "register_pin", t0) is None
     assert store.consume_challenge("c1", 1, "start", t0) == b"n"
     assert store.consume_challenge("c1", 1, "start", t0) is None
 

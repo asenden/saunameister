@@ -43,8 +43,8 @@ class PasskeyService:
     def registration_options(
         self, device_id: int, user_name: str, challenge_id: str, pin: str
     ) -> str:
-        self._guard.check_pin(device_id, challenge_id, pin, purpose="register")
-        challenge = self._guard.new_challenge(device_id, "register")
+        self._guard.check_pin(device_id, challenge_id, pin, purpose="register_pin")
+        challenge = self._guard.new_challenge(device_id, "register_webauthn")
         options = generate_registration_options(
             rp_id=self._rp_id,
             rp_name=RP_NAME,
@@ -66,7 +66,7 @@ class PasskeyService:
         return json.dumps(data)
 
     def verify_registration(self, device_id: int, challenge_id: str, credential_json: str) -> int:
-        expected_challenge = self._guard.consume(device_id, challenge_id, "register")
+        expected_challenge = self._guard.consume(device_id, challenge_id, "register_webauthn")
         try:
             verified = verify_registration_response(
                 credential=credential_json,

@@ -388,7 +388,7 @@ class Store:
         self,
         id: str,
         device_id: int,
-        purpose: Literal["start", "register"],
+        purpose: Literal["start", "register_pin", "register_webauthn"],
         challenge: bytes,
         expires_at: datetime,
     ) -> None:
@@ -399,7 +399,11 @@ class Store:
         )
 
     def consume_challenge(
-        self, id: str, device_id: int, purpose: Literal["start", "register"], now: datetime
+        self,
+        id: str,
+        device_id: int,
+        purpose: Literal["start", "register_pin", "register_webauthn"],
+        now: datetime,
     ) -> bytes | None:
         with self._lock:
             r = self._db.execute(

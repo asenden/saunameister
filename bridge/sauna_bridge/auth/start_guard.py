@@ -18,7 +18,7 @@ PIN_MAX_FAILURES = 5
 PIN_LOCK_MINUTES = 15
 CHALLENGE_TTL_SECONDS = 60
 
-Purpose = Literal["start", "register"]
+Purpose = Literal["start", "register_pin", "register_webauthn"]
 
 
 @dataclass
