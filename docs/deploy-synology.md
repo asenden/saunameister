@@ -71,9 +71,9 @@ Mit der File Station unter dem freigegebenen Ordner `docker`:
    kopieren (ohne `.venv/`, `tests/`, `data/`, `secrets/`, `.env`).
 2. Ordner `secrets` und `data` anlegen.
 3. `AuthKey_XXXXXXXXXX.p8` als `secrets/apns.p8` ablegen.
-   **Wichtig:** Die Datei muss vor dem ersten Start da sein. Fehlt sie, legt Docker an ihrer
-   Stelle einen leeren *Ordner* `apns.p8` an. Dann Projekt stoppen, Ordner löschen, Datei
-   ablegen.
+   **Wichtig:** Die Datei muss vor dem ersten `docker compose`-Befehl (Schritt 4a) da sein.
+   Fehlt sie, legt Docker an ihrer Stelle einen leeren *Ordner* `apns.p8` an. Dann Projekt
+   stoppen, Ordner löschen, Datei ablegen.
 
 ### Berechtigungen
 
@@ -110,13 +110,21 @@ APPLE_TEAM_ID=                # leer = QTL44NY26P
 TIMEZONE=Europe/Berlin
 ```
 
+**Sonderzeichen:** Enthält ein Wert ein `$` (häufig im Passwort), den ganzen Wert in
+**einfache** Anführungszeichen setzen, z. B. `KLAFS_PASSWORD='ab$cd'`. Sonst kann Docker
+Compose `$cd` als Variable auslegen und ein verfälschtes Passwort an Klafs schicken – das
+zählt als Fehlversuch. Einfache Anführungszeichen schaden auch ohne `$` nicht.
+
 Leer lassen, weil `docker-compose.yml` sie fest setzt: `DB_PATH` (`/data/bridge.db`) und
 `APNS_KEY_PATH` (`/run/secrets/apns.p8`). Werte unter `environment:` in der Compose-Datei
 haben Vorrang vor der `.env`.
 
 > **Achtung Kontosperre:** Klafs sperrt das Konto nach **3 fehlgeschlagenen Anmeldungen**.
 > Benutzername und Passwort deshalb vorher in der Klafs-App prüfen. Die Bridge versucht nach
-> einem abgelehnten Login **nicht** weiter, bis der Container neu gestartet wird.
+> einem abgelehnten Login **nicht** weiter, bis der Container neu gestartet wird. Jeder
+> Neustart und jeder `probe`-Aufruf ist aber ein neuer Anmeldeversuch: Nach einer
+> abgelehnten Anmeldung **weder neu starten noch erneut `probe` ausführen**, bevor das
+> Passwort in `.env` korrigiert ist.
 
 ### Zeitzone (`TZ` und `TIMEZONE`)
 
@@ -130,16 +138,48 @@ haben Vorrang vor der `.env`.
 
 ---
 
-## 4. Projekt im Container Manager anlegen
+## 4. Klafs-Anmeldung prüfen, dann Projekt anlegen
+
+Erst prüfen, dass die Klafs-Anmeldung klappt, **dann** das Projekt anlegen und starten. Der
+Container Manager startet das Projekt nämlich gleich beim Anlegen, und jeder Start meldet
+sich bei Klafs an. Mit falschen Zugangsdaten wäre so schon ein Fehlversuch verbraucht.
+
+### 4a. Image bauen und `probe` ausführen (Projekt noch nicht angelegt)
+
+Per SSH im Projektordner:
+
+```sh
+cd /volume1/docker/sauna-bridge
+sudo docker compose build
+sudo docker compose run --rm sauna-bridge python -m sauna_bridge probe
+```
+
+Der `probe`-Befehl meldet sich genau **einmal** an, liest nur (kein Steuerbefehl) und beendet
+sich wieder. `docker compose run` startet dabei nicht den Dienst selbst.
+
+- **Erfolg:** Ausgabe mit Modus, Zustand, Ist/Soll-Temperatur und z. B.
+  `21 Programme (8/8/5)`. Weiter mit 4b.
+- **`Klafs-Anmeldung fehlgeschlagen: Benutzername oder Passwort abgelehnt`:** **Nicht**
+  erneut `probe` ausführen und nichts starten. Zuerst Benutzername und Passwort in der
+  Klafs-App prüfen, `.env` korrigieren (an `$` denken, siehe Schritt 3), erst dann `probe`
+  noch einmal. Klafs sperrt nach 3 Fehlversuchen.
+- **`Konto gesperrt (Sicherheitskontrolle)`:** In der Klafs-App entsperren, erst dann
+  `probe` wiederholen.
+- **`Klafs nicht erreichbar …`:** Netzwerk/DNS der Synology oder eine Klafs-Störung
+  (z. B. Wartungsseite). Später erneut versuchen; das ist kein Fehlversuch bei der Anmeldung.
+
+### 4b. Projekt im Container Manager anlegen
+
+Erst nach einem erfolgreichen `probe`:
 
 1. **Container Manager** → **Projekt** → **Erstellen**.
 2. Projektname: `sauna-bridge`, Pfad: `/volume1/docker/sauna-bridge`.
 3. Quelle: **Vorhandene docker-compose.yml verwenden**. Der Inhalt wird angezeigt.
 4. Web-Portal (Web Station) **nicht** einrichten, weiter, **Fertig**.
 
-Der Container Manager baut jetzt das Image **`sauna-bridge`** (dauert beim ersten Mal ein
-paar Minuten) und startet den Container **`sauna-bridge`**. `platform: linux/amd64` passt
-zur DS923+ (AMD Ryzen R1600).
+Der Container Manager verwendet bzw. baut das Image **`sauna-bridge`** und startet den
+Container **`sauna-bridge`**. `platform: linux/amd64` passt zur DS923+ (AMD Ryzen R1600).
+Im Protokoll (Schritt 10) darf danach keine Zeile `Klafs-Anmeldung abgelehnt …` stehen.
 
 ### Netzwerk: Standard-Bridge, nicht macvlan
 
@@ -157,30 +197,48 @@ Auf der Synology läuft bereits ein **Pi-hole** im **macvlan**-Netz. Die Sauna-B
 - Falls die Synology selbst den Pi-hole als DNS nutzt: `klafs.com` und `push.apple.com`
   dürfen dort nicht geblockt sein.
 
-### Erster Test ohne Steuerbefehl (optional, empfohlen)
-
-Per SSH im Projektordner, bevor die App angebunden wird:
-
-```sh
-cd /volume1/docker/sauna-bridge
-sudo docker compose run --rm sauna-bridge python -m sauna_bridge probe
-# falls „docker compose“ unbekannt ist: sudo docker-compose run --rm sauna-bridge …
-```
-
-Erwartet: Modus, Zustand, Ist/Soll-Temperatur und z. B. `21 Programme (8/8/5)`. Der Befehl
-meldet sich genau einmal an und liest nur. Schlägt die Anmeldung fehl, versucht er es
-**nicht** erneut: dann zuerst die Zugangsdaten prüfen (Kontosperre).
-
 ---
 
-## 5. Let's-Encrypt-Zertifikat für `sauna.jb23.myds.me`
+## 5. Zertifikat für `sauna.jb23.myds.me`
 
-1. **Systemsteuerung** → **Sicherheit** → **Zertifikat** → **Hinzufügen** → **Neues
-   Zertifikat hinzufügen** → **Zertifikat von Let's Encrypt abrufen**.
-2. Domainname: `sauna.jb23.myds.me`, E-Mail angeben, **Fertig**.
-   (Alternativ das bestehende Zertifikat für `jb23.myds.me` erneuern und
-   `sauna.jb23.myds.me` als *Subject Alternative Name* eintragen.)
-3. DSM erneuert das Zertifikat automatisch.
+Ein **neues** Let's-Encrypt-Zertifikat für einen einzelnen Hostnamen holt DSM über die
+HTTP-Prüfung (HTTP-01). Dafür muss **Port 80** aus dem Internet die Synology erreichen, beim
+Ausstellen **und bei jeder Erneuerung** (etwa alle 60–90 Tage). In diesem Netz ist nur Port
+443 weitergeleitet. Deshalb zuerst nach einem Wildcard-Zertifikat schauen.
+
+### 5a. Vorhandenes Wildcard-Zertifikat `*.jb23.myds.me` prüfen (bevorzugt)
+
+1. **Systemsteuerung** → **Sicherheit** → **Zertifikat**.
+2. Die Zertifikate durchsehen (anklicken bzw. Details/Bearbeiten öffnen) und prüfen, ob eines
+   `*.jb23.myds.me` enthält, als Name oder als *Subject Alternative Name*.
+   Für Synology-DDNS-Namen (`…myds.me`, `…synology.me`) kann DSM ein solches
+   Wildcard-Zertifikat über eine DNS-Prüfung bei Synology ausstellen; dafür ist kein Port 80
+   nötig. Oft entsteht es schon beim Einrichten des DDNS-Namens.
+3. **Vorhanden:** Es deckt `sauna.jb23.myds.me` bereits ab. Kein neues Zertifikat anlegen,
+   nur in Schritt 6 dem Reverse-Proxy-Eintrag zuordnen. DSM erneuert es selbst.
+
+### 5b. Kein Wildcard-Zertifikat vorhanden
+
+**Variante 1 (empfohlen): Wildcard anfordern.** **Systemsteuerung** → **Sicherheit** →
+**Zertifikat** → **Hinzufügen** → **Neues Zertifikat hinzufügen** → **Zertifikat von
+Let's Encrypt abrufen**, Domainname `jb23.myds.me`. Bietet der Dialog für den
+Synology-DDNS-Namen eine Wildcard- bzw. Platzhalter-Option an, diese wählen. Die genaue
+Beschriftung und Stelle hängt vom DSM-Stand ab; je nach Version ist die Option auch beim
+DDNS-Eintrag unter **Systemsteuerung** → **Externer Zugriff** → **DDNS** zu finden.
+Danach wie in 5a prüfen, dass `*.jb23.myds.me` im Zertifikat steht.
+
+**Variante 2: Einzelzertifikat über Port 80.** Nur wenn kein Wildcard möglich ist:
+
+1. Im Router Port **80** auf die Synology weiterleiten und in der DSM-Firewall erlauben,
+   und zwar **dauerhaft**, weil jede Erneuerung ihn wieder braucht. Das ist zusätzliche
+   Angriffsfläche; Schritt 0 gilt hier besonders.
+2. **Zertifikat** → **Hinzufügen** → **Neues Zertifikat hinzufügen** → **Zertifikat von
+   Let's Encrypt abrufen**, Domainname `sauna.jb23.myds.me`, E-Mail angeben, **Fertig**.
+   (Auch das Erweitern des Zertifikats für `jb23.myds.me` um `sauna.jb23.myds.me` als
+   *Subject Alternative Name* läuft über diese HTTP-Prüfung und braucht Port 80.)
+
+Bleibt Port 80 zu, scheitert die Erneuerung nach rund drei Monaten, und die App kann die
+Bridge dann nicht mehr erreichen.
 
 Die Zuordnung zum Reverse-Proxy folgt in Schritt 6.
 
@@ -202,7 +260,8 @@ Die Zuordnung zum Reverse-Proxy folgt in Schritt 6.
 5. Unter **Benutzerdefinierte Kopfzeile** nichts eintragen; **WebSocket wird nicht
    benötigt**. Speichern.
 6. **Systemsteuerung** → **Sicherheit** → **Zertifikat** → **Einstellungen**: beim Dienst
-   `sauna.jb23.myds.me` (Reverse-Proxy) das Zertifikat aus Schritt 5 auswählen → **OK**.
+   `sauna.jb23.myds.me` (Reverse-Proxy) das Zertifikat aus Schritt 5 auswählen (das
+   Wildcard-Zertifikat `*.jb23.myds.me` bzw. das neue Einzelzertifikat) → **OK**.
 
 Die Bridge wertet die `X-Forwarded-*`-Kopfzeilen des Reverse-Proxys aus. Das ist sicher,
 weil nur der Reverse-Proxy auf der Synology selbst Port 8085 erreicht.
@@ -212,7 +271,8 @@ weil nur der Reverse-Proxy auf der Synology selbst Port 8085 erreicht.
 ## 7. Router und DSM-Firewall
 
 - **Router:** Port 443 ist bereits für Paperless auf die Synology weitergeleitet. Prüfen,
-  dass das so ist; **keine neue Portfreigabe** anlegen. Port 8085 **niemals** weiterleiten.
+  dass das so ist; **keine neue Portfreigabe** anlegen (Ausnahme: Port 80, falls in
+  Schritt 5b Variante 2 gewählt). Port 8085 **niemals** weiterleiten.
 - **DSM-Firewall** (Systemsteuerung → Sicherheit → Firewall): HTTPS (443) erlauben,
   8085 **nicht** von außen freigeben. (Durch die Bindung an `127.0.0.1` ist 8085 ohnehin nur
   lokal erreichbar; die Firewall-Regel ist die zweite Absicherung.)
@@ -270,6 +330,10 @@ Worauf achten:
 | `Konfigurationsfehler: Missing required environment variables …` | `.env` fehlt oder ist unvollständig. Der Container startet dann immer wieder neu (`restart: unless-stopped`). Projekt stoppen, `.env` korrigieren, Projekt starten. |
 | `APNS_KEY_PATH/APNS_KEY_ID not set: push notifications are disabled` | Kein APNs-Schlüssel konfiguriert (Schritt 1/3). |
 | `APNs key could not be loaded …` | `secrets/apns.p8` fehlt, ist ein Ordner oder für UID 1000 nicht lesbar (Schritt 2). |
+| `Klafs-Anmeldung abgelehnt (bad_credentials) – keine weiteren Anmeldeversuche bis zum Neustart. …` | Klafs hat Benutzername/Passwort abgelehnt. Die Bridge meldet sich nicht mehr an. **Nicht** neu starten und kein `probe`, bevor das Passwort korrigiert ist (Kontosperre nach 3 Fehlversuchen): Zugangsdaten in der Klafs-App prüfen, `.env` korrigieren (`$` → einfache Anführungszeichen, Schritt 3), dann Projekt stoppen und starten. |
+| `Klafs-Konto gesperrt (account_locked, Sicherheitskontrolle) – …` | Klafs hat das Konto gesperrt. In der Klafs-App entsperren, dann Projekt neu starten. |
+| `Klafs-Server nicht erreichbar (…) – neuer Versuch mit Wartezeit.` | Klafs-Cloud, Internet oder DNS gestört (auch bei einer Klafs-Wartungsseite). Die Bridge versucht es selbst wieder, mit wachsender Pause bis 5 min. Nichts tun. |
+| `Verbindung zu Klafs wieder in Ordnung.` | Nach einer der Störungen oben läuft wieder alles. |
 | `GET /healthz … 200` | Docker-Healthcheck, normal. |
 
 Die Bridge schreibt keine Passwörter, PINs oder vollständigen Push-Tokens ins Protokoll.
