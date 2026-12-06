@@ -14,6 +14,9 @@ import Synchronization
 ///   `hang(method, false)` releases it (a released call then answers with the status as of its start).
 /// - `challenges` is a queue: successive `startChallenge()`/`passkeyChallenge()` calls take its ids in order
 ///   (`challenge-1` once it is empty). Start challenges carry `passkeyOptions`, registration challenges never do.
+/// - `programList`, `sessionList`, `sessionDetails` (by id), `deviceList` and `pairing` configure the answers of the
+///   programs, history, devices and pairing-code methods; add/rename/delete mutate `programList` and answer it.
+///   `pushUpdates` records every `updatePush` with the fields sent; `revokedDevices` every revoked id.
 /// - `startCalls` records every `start` request (before it fails); `registrationOptions` is what
 ///   `passkeyOptions(challengeID:pin:userName:)` answers.
 final class FakeBridge: BridgeAPI, Sendable {
@@ -32,6 +35,28 @@ final class FakeBridge: BridgeAPI, Sendable {
         var startCalls: [StartCall] = []
         var failures: [String: [ClientError]] = [:]
         var hanging: Set<String> = []
+        var programList: [Program] = []
+        var sessionList: [SessionSummary] = []
+        var sessionDetails: [Int: SessionDetail] = [:]
+        var deviceList: [DeviceDTO] = []
+        var pairing = PairingCode(code: "123456", expiresAt: Date(timeIntervalSince1970: 4_000_000_000), qrPayload: "")
+        var pushUpdates: [PushUpdate] = []
+        var revokedDevices: [Int] = []
+        var passkeyOptionRequests: [PasskeyOptionsRequest] = []
+        var registeredCredentials: [String] = []
+    }
+
+    struct PushUpdate: Equatable {
+        var apnsToken: String?
+        var pushToStartToken: String?
+        var activityToken: String?
+        var prefs: [String: Bool]?
+    }
+
+    struct PasskeyOptionsRequest: Equatable {
+        var challengeID: String
+        var pin: String
+        var userName: String
     }
     private let state: Mutex<State>
 
@@ -58,6 +83,31 @@ final class FakeBridge: BridgeAPI, Sendable {
         get { state.withLock { $0.registrationOptions } }
         set { state.withLock { $0.registrationOptions = newValue } }
     }
+
+    var programList: [Program] {
+        get { state.withLock { $0.programList } }
+        set { state.withLock { $0.programList = newValue } }
+    }
+    var sessionList: [SessionSummary] {
+        get { state.withLock { $0.sessionList } }
+        set { state.withLock { $0.sessionList = newValue } }
+    }
+    var sessionDetails: [Int: SessionDetail] {
+        get { state.withLock { $0.sessionDetails } }
+        set { state.withLock { $0.sessionDetails = newValue } }
+    }
+    var deviceList: [DeviceDTO] {
+        get { state.withLock { $0.deviceList } }
+        set { state.withLock { $0.deviceList = newValue } }
+    }
+    var pairing: PairingCode {
+        get { state.withLock { $0.pairing } }
+        set { state.withLock { $0.pairing = newValue } }
+    }
+    var pushUpdates: [PushUpdate] { state.withLock { $0.pushUpdates } }
+    var revokedDevices: [Int] { state.withLock { $0.revokedDevices } }
+    var passkeyOptionRequests: [PasskeyOptionsRequest] { state.withLock { $0.passkeyOptionRequests } }
+    var registeredCredentials: [String] { state.withLock { $0.registeredCredentials } }
 
     var startCalls: [StartCall] { state.withLock { $0.startCalls } }
 
@@ -138,40 +188,65 @@ final class FakeBridge: BridgeAPI, Sendable {
     }
     func passkeyOptions(challengeID: String, pin: String, userName: String) async throws -> String {
         try await enter("passkeyOptions", challengeID)
+        state.withLock { $0.passkeyOptionRequests.append(PasskeyOptionsRequest(challengeID: challengeID, pin: pin, userName: userName)) }
         return registrationOptions
     }
     func registerPasskey(challengeID: String, credentialJSON: String) async throws -> Int {
         try await enter("registerPasskey", challengeID)
+        state.withLock { $0.registeredCredentials.append(credentialJSON) }
         return 1
     }
 
     // MARK: programs
 
-    func programs() async throws -> [Program] { try await enter("programs"); return [] }
-    func addProgram(name: String) async throws -> [Program] { try await enter("addProgram", name); return [] }
-    func renameProgram(id: String, name: String) async throws -> [Program] {
-        try await enter("renameProgram", id); return []
+    func programs() async throws -> [Program] { try await enter("programs"); return programList }
+    func addProgram(name: String) async throws -> [Program] {
+        try await enter("addProgram", name)
+        return state.withLock { s in
+            s.programList.append(Program(id: "new-\(s.programList.count)", name: name, mode: .sauna, temperature: 80, humLevel: 0, irLevel: 0, isDefault: false))
+            return s.programList
+        }
     }
-    func deleteProgram(id: String) async throws -> [Program] { try await enter("deleteProgram", id); return [] }
+    func renameProgram(id: String, name: String) async throws -> [Program] {
+        try await enter("renameProgram", "\(id),\(name)")
+        return state.withLock { s in
+            if let i = s.programList.firstIndex(where: { $0.id == id }) { s.programList[i].name = name }
+            return s.programList
+        }
+    }
+    func deleteProgram(id: String) async throws -> [Program] {
+        try await enter("deleteProgram", id)
+        return state.withLock { s in
+            s.programList.removeAll { $0.id == id }
+            return s.programList
+        }
+    }
     func selectProgram(id: String) async throws -> StatusDTO { try await statusReply("selectProgram", id) }
 
     // MARK: history
 
-    func sessions(limit: Int) async throws -> [SessionSummary] { try await enter("sessions", "\(limit)"); return [] }
+    func sessions(limit: Int) async throws -> [SessionSummary] { try await enter("sessions", "\(limit)"); return sessionList }
     func session(id: Int) async throws -> SessionDetail {
         try await enter("session", "\(id)")
-        throw ClientError.decoding
+        guard let detail = state.withLock({ $0.sessionDetails[id] }) else { throw ClientError.decoding }
+        return detail
     }
 
     // MARK: pairing & devices
 
     func pairingCode() async throws -> PairingCode {
         try await enter("pairingCode")
-        return PairingCode(code: "123456", expiresAt: Date(timeIntervalSince1970: 4_000_000_000), qrPayload: "")
+        return pairing
     }
-    func devices() async throws -> [DeviceDTO] { try await enter("devices"); return [] }
-    func revokeDevice(id: Int) async throws { try await enter("revokeDevice", "\(id)") }
+    func devices() async throws -> [DeviceDTO] { try await enter("devices"); return deviceList }
+    func revokeDevice(id: Int) async throws {
+        try await enter("revokeDevice", "\(id)")
+        state.withLock { $0.revokedDevices.append(id) }
+    }
     func updatePush(apnsToken: String?, pushToStartToken: String?, activityToken: String?, prefs: [String: Bool]?) async throws {
+        state.withLock {
+            $0.pushUpdates.append(PushUpdate(apnsToken: apnsToken, pushToStartToken: pushToStartToken, activityToken: activityToken, prefs: prefs))
+        }
         try await enter("updatePush")
     }
 }
