@@ -78,3 +78,13 @@ def test_measurements_carry_session_id(tracker):
     ev = tracker.ingest(st("heating", 25))
     sid = ev[0].session_id
     assert len(tracker.store.session_points(sid)) == 1
+
+
+def test_gap_then_single_reading_no_not_rising(tracker, clock):
+    tracker.ingest(st("heating", 40))
+    for _ in range(28):
+        clock.advance(30)
+        tracker.ingest(st("offline", None))
+    clock.advance(30)
+    ev = tracker.ingest(st("heating", 40))
+    assert EventKind.NOT_RISING not in kinds(ev)

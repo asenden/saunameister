@@ -10,6 +10,7 @@ from sauna_bridge.store import Store
 
 NOT_RISING_WINDOW = timedelta(minutes=15)
 NOT_RISING_MIN_RISE = 1
+NOT_RISING_MAX_GAP = timedelta(seconds=60)  # 2 active poll intervals
 
 
 class EventKind(StrEnum):
@@ -109,9 +110,12 @@ class SessionTracker:
         since = now - NOT_RISING_WINDOW
         if started_at >= since:
             return False
-        temps = [
-            p.temperature
+        valid = [
+            p
             for p in self.store.session_points(session_id)
             if p.at >= since and p.temperature is not None
         ]
-        return bool(temps) and max(temps) - min(temps) < NOT_RISING_MIN_RISE
+        if len(valid) < 2 or valid[0].at - since > NOT_RISING_MAX_GAP:
+            return False
+        temps = [p.temperature for p in valid]
+        return max(temps) - min(temps) < NOT_RISING_MIN_RISE
