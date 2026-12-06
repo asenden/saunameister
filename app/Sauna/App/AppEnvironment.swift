@@ -93,7 +93,7 @@ final class AppEnvironment {
         self.pair = pair
         self.makeAPI = makeAPI
         // The bridge host is pinned; credentials for any other host count as unpaired.
-        if let saved = credentials.load(), saved.host == SaunaConfig.relyingParty {
+        if let saved = BridgeSession.pairedCredentials(in: credentials) {
             session = makeSession(saved)
         }
     }
@@ -108,14 +108,9 @@ final class AppEnvironment {
                 try await BridgeClient.pair(baseURL: baseURL, code: code, deviceName: deviceName, person: person)
             },
             makeAPI: { saved in
-                BridgeClient(baseURL: apiBase(host: saved.host), token: { credentials.load()?.token })
+                BridgeSession.client(host: saved.host, credentials: credentials)
             }
         )
-    }
-
-    /// `https://<host>/api/v1`, like a pairing link's base URL.
-    static func apiBase(host: String) -> URL {
-        URL(string: "https://\(host)/api/v1") ?? SaunaConfig.apiBase
     }
 
     // MARK: pairing

@@ -53,9 +53,18 @@ public struct StatusPresenter: Sendable {
     }
 
     public var ringFraction: Double {
-        guard let current = status.currentTemperature else { return 0 }
-        let lower = status.mode.temperatureRange.lowerBound
-        let target = status.targetTemperature
+        Self.fraction(current: status.currentTemperature, target: status.targetTemperature, mode: status.mode)
+    }
+
+    /// Heat-up progress of the Live Activity, measured like `ringFraction`.
+    public static func heatFraction(_ c: SaunaActivityContent) -> Double {
+        fraction(current: c.currentTemperature, target: c.targetTemperature, mode: c.mode)
+    }
+
+    /// 0 at the mode's lowest temperature, 1 at the target.
+    private static func fraction(current: Int?, target: Int, mode: Mode) -> Double {
+        guard let current else { return 0 }
+        let lower = mode.temperatureRange.lowerBound
         guard target > lower else { return current >= target ? 1 : 0 }
         return min(1, max(0, Double(current - lower) / Double(target - lower)))
     }
@@ -69,7 +78,12 @@ public struct StatusPresenter: Sendable {
     }
 
     public var remainingLine: String? {
-        status.remainingMinutes.map { "Restzeit " + Formatters.duration(minutes: $0) }
+        Self.remainingLine(minutes: status.remainingMinutes)
+    }
+
+    /// "Restzeit H:MM h", nil without a bathing time.
+    public static func remainingLine(minutes: Int?) -> String? {
+        minutes.map { "Restzeit " + Formatters.duration(minutes: $0) }
     }
 
     public static func liveLines(
@@ -89,7 +103,7 @@ public struct StatusPresenter: Sendable {
                 "bereit ca. " + Formatters.clock(Date(timeIntervalSince1970: TimeInterval($0)), timeZone: tz)
             }
         case .ready:
-            c.remainingMinutes.map { "Restzeit " + Formatters.duration(minutes: $0) }
+            remainingLine(minutes: c.remainingMinutes)
         default:
             nil
         }

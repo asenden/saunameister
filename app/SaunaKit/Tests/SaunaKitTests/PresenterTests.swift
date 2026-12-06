@@ -110,6 +110,17 @@ import Testing
         #expect(presenter(s).ringFraction == 0)
     }
 
+    @Test func heatFractionForLiveActivity() {
+        var c = SaunaActivityContent(mode: .sauna, state: .heating, currentTemperature: 24, targetTemperature: 80)
+        #expect(abs(StatusPresenter.heatFraction(c) - 0.2) < 1e-9)
+        c.currentTemperature = 95
+        #expect(StatusPresenter.heatFraction(c) == 1)
+        c.currentTemperature = nil
+        #expect(StatusPresenter.heatFraction(c) == 0)
+        c.mode = .sanarium; c.targetTemperature = 74; c.currentTemperature = 57
+        #expect(abs(StatusPresenter.heatFraction(c) - 0.5) < 1e-9)
+    }
+
     @Test func targetLine() throws {
         var s = try statusFixture()
         s.targetTemperature = 80; s.currentHumidity = 12
@@ -130,6 +141,9 @@ import Testing
         #expect(presenter(s).remainingLine == "Restzeit 0:05 h")
         s.remainingMinutes = nil
         #expect(presenter(s).remainingLine == nil)
+        // the same text for the Live Activity
+        #expect(StatusPresenter.remainingLine(minutes: 90) == "Restzeit 1:30 h")
+        #expect(StatusPresenter.remainingLine(minutes: nil) == nil)
     }
 
     @Test func liveLinesHeating() {
