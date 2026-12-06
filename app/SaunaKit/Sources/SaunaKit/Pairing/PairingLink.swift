@@ -12,7 +12,7 @@ public struct PairingLink: Equatable, Sendable {
 
     /// `https://<host>/api/v1`
     public var baseURL: URL {
-        // host is validated by `parse`; fall back to the configured bridge for hand-built links.
+        // host is pinned by `parse`; fall back to the configured bridge for hand-built links.
         URL(string: "https://\(host)/api/v1") ?? SaunaConfig.apiBase
     }
 
@@ -26,7 +26,10 @@ public struct PairingLink: Equatable, Sendable {
             components.queryItems?.first(where: { $0.name == name })?.value
         }
 
+        // The bridge host is pinned to the passkey relying party: a link can never redirect pairing
+        // (and with it the PIN and Face ID assertions) to another server.
         guard let rawHost = value("host"), isPlausibleHostname(rawHost),
+              rawHost.lowercased() == SaunaConfig.relyingParty,
               let rawCode = value("code")
         else { return nil }
 

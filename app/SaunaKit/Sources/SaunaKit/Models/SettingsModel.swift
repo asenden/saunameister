@@ -86,6 +86,7 @@ public final class SettingsModel {
             let challenge = try await api.passkeyChallenge()
             let json = try await api.passkeyOptions(challengeID: challenge.challengeID, pin: pin, userName: userName)
             let options = try RegistrationOptions.parse(json)
+            guard options.rpID == SaunaConfig.relyingParty else { throw PasskeyError.unavailable }
             let credential = try await passkeys.register(options)
             _ = try await api.registerPasskey(challengeID: options.challengeID, credentialJSON: credential)
             error = nil

@@ -275,3 +275,18 @@ private func waitUntil(_ condition: @Sendable () -> Bool) async {
     #expect(m.status == api.status)
     #expect(!m.isStale)
 }
+
+@MainActor @Test func cancelledRequestShowsNoErrorAndKeepsStaleness() async throws {
+    let api = BridgeClient(token: { "t" }, transport: StubTransport(error: URLError(.cancelled)))
+    let fresh = SaunaModel(api: api, credentials: InMemoryCredentialStore(creds), snapshots: InMemorySnapshotStore())
+    await fresh.refresh()
+    await fresh.stop()
+    #expect(fresh.error == nil)
+    #expect(!fresh.isStale)
+
+    let saved = InMemorySnapshotStore(Snapshot(status: try statusFixture(), savedAt: Date(timeIntervalSince1970: 5)))
+    let preloaded = SaunaModel(api: api, credentials: InMemoryCredentialStore(creds), snapshots: saved)
+    await preloaded.refresh()
+    #expect(preloaded.error == nil)
+    #expect(preloaded.isStale)
+}

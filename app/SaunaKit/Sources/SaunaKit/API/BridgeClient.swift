@@ -191,6 +191,10 @@ public actor BridgeClient {
         let response: HTTPURLResponse
         do {
             (data, response) = try await transport.send(request)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()   // the calling task was cancelled: not a connection problem
         } catch {
             throw ClientError.unreachable((error as? URLError)?.localizedDescription ?? error.localizedDescription)
         }

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import SaunaKit
 
-private func client(_ t: StubTransport, token: String? = "TOK") -> BridgeClient {
+private func client(_ t: any HTTPTransport, token: String? = "TOK") -> BridgeClient {
     BridgeClient(token: { token }, transport: t)
 }
 
@@ -73,6 +73,18 @@ private func client(_ t: StubTransport, token: String? = "TOK") -> BridgeClient 
             try await client(StubTransport(error: URLError(.notConnectedToInternet))).status()
         }
         guard case .unreachable? = e else { Issue.record("expected unreachable"); return }
+    }
+
+    @Test func cancelledURLRequestIsCancellation() async {
+        await #expect(throws: CancellationError.self) {
+            try await client(StubTransport(error: URLError(.cancelled))).status()
+        }
+    }
+
+    @Test func cancelledTaskIsCancellation() async {
+        await #expect(throws: CancellationError.self) {
+            try await client(CancellingTransport()).status()
+        }
     }
 
     @Test func undecodableSuccessBodyIsDecodingError() async {
@@ -173,4 +185,9 @@ private func client(_ t: StubTransport, token: String? = "TOK") -> BridgeClient 
             #expect(t.last.value(forHTTPHeaderField: "Authorization") == "Bearer TOK", "\(row.name) auth")
         }
     }
+}
+
+/// A transport whose request is cancelled with the surrounding task.
+private struct CancellingTransport: HTTPTransport {
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) { throw CancellationError() }
 }

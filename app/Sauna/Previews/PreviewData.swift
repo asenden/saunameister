@@ -59,7 +59,7 @@ enum PreviewData {
 
     // MARK: models
 
-    static let credentials = Credentials(deviceID: 1, token: "preview", host: AppEnvironment.defaultHost)
+    static let credentials = Credentials(deviceID: 1, token: "preview", host: SaunaConfig.relyingParty)
     static var defaults: UserDefaults { UserDefaults(suiteName: "preview.sauna") ?? .standard }
 
     /// Models whose bridge answers with the scenario's status (`.stale` cannot reach it).
@@ -67,7 +67,7 @@ enum PreviewData {
     static func session(_ scenario: Scenario) -> AppSession {
         let status = status(scenario)
         return AppSession(
-            host: AppEnvironment.defaultHost,
+            host: SaunaConfig.relyingParty,
             api: PreviewBridge(status: status, reachable: scenario != .stale),
             credentials: InMemoryCredentialStore(credentials),
             snapshots: InMemorySnapshotStore(Snapshot(status: status, savedAt: .now)),

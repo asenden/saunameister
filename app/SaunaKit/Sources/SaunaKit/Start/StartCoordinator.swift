@@ -97,6 +97,8 @@ public final class StartCoordinator {
             guard let json = challenge.passkeyOptions else { return nil }
             let options: AssertionOptions
             do { options = try AssertionOptions.parse(json) } catch { throw ClientError.decoding }
+            // Never produce an assertion for another relying party (e.g. a bridge relaying it elsewhere).
+            guard options.rpID == SaunaConfig.relyingParty else { return nil }
             // cancelled, unavailable or any other platform failure: the PIN is always an alternative
             guard let credential = try? await passkeys.assert(options) else { return nil }
             return .passkey(credentialJSON: credential)

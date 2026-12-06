@@ -10,7 +10,6 @@ struct PairingScreen: View {
     let isSheet: Bool
 
     @State private var code = ""
-    @State private var host = AppEnvironment.defaultHost
     @State private var person = ""
     @State private var deviceName = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
     @State private var scanning = false
@@ -45,10 +44,7 @@ struct PairingScreen: View {
                             let upper = new.uppercased()
                             if upper != new { code = upper }
                         }
-                    TextField("Adresse des Dienstes", text: $host)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+                    LabeledContent("Dienst", value: SaunaConfig.relyingParty)
                 }
                 Section("Dieses Gerät") {
                     TextField("Person", text: $person)
@@ -99,8 +95,7 @@ struct PairingScreen: View {
     }
 
     private func fill(_ link: PairingLink) {
-        code = link.code
-        host = link.host
+        code = link.code   // the host is pinned; `PairingLink.parse` only accepts the bridge
         error = nil
     }
 
@@ -109,16 +104,16 @@ struct PairingScreen: View {
     }
 
     private func pair() async {
-        // Validate host and code exactly like a scanned link.
+        // Validate the code exactly like a scanned link; the host is always the pinned bridge.
         var components = URLComponents()
         components.scheme = "saunabridge"
         components.host = "pair"
         components.queryItems = [
-            URLQueryItem(name: "host", value: trimmed(host).lowercased()),
+            URLQueryItem(name: "host", value: SaunaConfig.relyingParty),
             URLQueryItem(name: "code", value: trimmed(code)),
         ]
         guard let url = components.url, let link = PairingLink.parse(url) else {
-            error = "Adresse oder Code ungültig."
+            error = "Code ungültig."
             return
         }
         busy = true

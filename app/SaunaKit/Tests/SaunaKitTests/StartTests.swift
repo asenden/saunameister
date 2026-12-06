@@ -126,6 +126,17 @@ private let invalidChallenge = ClientError.bridge(
         #expect(api.startCalls.isEmpty)
     }
 
+    @Test func foreignRelyingPartyFallsBackToPinWithoutCeremony() async throws {
+        let foreign = try fixtureString("passkey_options").replacingOccurrences(of: "sauna.jb23.myds.me", with: "evil.com")
+        let api = FakeBridge(challenges: ["c1"], passkeyOptions: foreign)
+        let passkeys = FakePasskeys(result: .success(credential))
+        let c = StartCoordinator(api: api, passkeys: passkeys)
+        await c.start(at: nil)
+        #expect(c.phase == .needsPin(message: nil))
+        #expect(passkeys.assertions.isEmpty)
+        #expect(api.startCalls.isEmpty)
+    }
+
     @Test func passkeySuccessStarts() async throws {
         let api = FakeBridge(challenges: ["c1"], passkeyOptions: try fixtureString("passkey_options"))
         let passkeys = FakePasskeys(result: .success(credential))

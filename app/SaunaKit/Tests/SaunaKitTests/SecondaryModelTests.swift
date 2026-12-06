@@ -204,3 +204,15 @@ private func freshDefaults() -> UserDefaults { UserDefaults(suiteName: "test-\(U
     #expect(m.error == nil)
     #expect(!api.calls.contains { $0.hasPrefix("registerPasskey") })
 }
+
+@MainActor @Test func passkeyRegistrationForForeignRelyingPartyIsRefused() async throws {
+    let api = FakeBridge()
+    api.registrationOptions = try fixtureString("passkey_registration_options")
+        .replacingOccurrences(of: "sauna.jb23.myds.me", with: "evil.com")
+    let passkeys = FakePasskeys()
+    let m = settings(api)
+    #expect(await m.registerPasskey(pin: "1234", userName: "x", passkeys: passkeys) == false)
+    #expect(passkeys.registrations.isEmpty)
+    #expect(m.error == "Passkey nicht verfügbar")
+    #expect(!api.calls.contains { $0.hasPrefix("registerPasskey") })
+}

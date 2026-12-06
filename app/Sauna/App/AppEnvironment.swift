@@ -17,6 +17,9 @@ struct StartRequest: Identifiable, Equatable {
 /// Calls `POST /pair` (no token yet): base URL, code, device name, person → device id and token.
 typealias PairFunction = @Sendable (URL, String, String, String) async throws -> (deviceID: Int, token: String)
 
+/// Credentials for a host other than the pinned bridge.
+struct PairingRefused: Error {}
+
 /// The models of one paired device. Built after pairing, discarded when the device is unpaired.
 @MainActor
 final class AppSession {
@@ -63,9 +66,9 @@ final class AppEnvironment {
     private(set) var session: AppSession?
     var selectedTab: AppTab = .sauna
     var startRequest: StartRequest?
-    /// Re-pairing while paired ("Neu koppeln" or a pairing link).
+    /// Re-pairing while paired; opened only by the user ("Neu koppeln").
     var showsPairingSheet = false
-    /// Values from a `saunabridge://pair?...` link for the pairing form.
+    /// Values from a `saunabridge://pair?...` link for the pairing form (pre-fill only).
     private(set) var pairingPrefill: PairingLink?
 
     @ObservationIgnored let credentials: any CredentialStore
@@ -74,8 +77,6 @@ final class AppEnvironment {
     @ObservationIgnored private let passkeys: any PasskeyAuthorizing
     @ObservationIgnored private let makeAPI: @MainActor (Credentials) -> any BridgeAPI
     @ObservationIgnored private let defaults: UserDefaults?
-
-    nonisolated static let defaultHost = "sauna.jb23.myds.me"
 
     init(
         credentials: any CredentialStore,
@@ -91,7 +92,8 @@ final class AppEnvironment {
         self.defaults = defaults
         self.pair = pair
         self.makeAPI = makeAPI
-        if let saved = credentials.load() {
+        // The bridge host is pinned; credentials for any other host count as unpaired.
+        if let saved = credentials.load(), saved.host == SaunaConfig.relyingParty {
             session = makeSession(saved)
         }
     }
@@ -120,11 +122,17 @@ final class AppEnvironment {
 
     /// Stores the new device token and builds the models for it.
     func completePairing(_ new: Credentials) throws {
+        guard new.host == SaunaConfig.relyingParty else { throw PairingRefused() }
         try credentials.save(new)
         pairingPrefill = nil
         showsPairingSheet = false
         selectedTab = .sauna
         session = makeSession(new)
+    }
+
+    /// The pairing sheet was closed: a pre-filled code is not kept for later.
+    func clearPairingPrefill() {
+        pairingPrefill = nil
     }
 
     /// Back to the pairing screen; polling stops with the discarded session.
@@ -139,8 +147,8 @@ final class AppEnvironment {
 
     func handle(_ url: URL) {
         if let link = PairingLink.parse(url) {
+            // Only pre-fills: while paired, re-pairing still needs the user to tap "Neu koppeln".
             pairingPrefill = link
-            if session != nil { showsPairingSheet = true }
             return
         }
         guard url.scheme?.lowercased() == "saunabridge", url.host()?.lowercased() == "start" else { return }

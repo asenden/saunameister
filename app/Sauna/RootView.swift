@@ -13,7 +13,7 @@ struct RootView: View {
                     .onChange(of: session.needsPairing, initial: true) { _, needsPairing in
                         if needsPairing { environment.unpair() }
                     }
-                    .sheet(isPresented: $environment.showsPairingSheet) {
+                    .sheet(isPresented: $environment.showsPairingSheet, onDismiss: environment.clearPairingPrefill) {
                         PairingScreen(environment: environment, isSheet: true)
                     }
             } else {

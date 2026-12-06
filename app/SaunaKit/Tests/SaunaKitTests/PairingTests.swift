@@ -9,7 +9,7 @@ import Testing
     }
 
     @Test func normalisesCodeToUpperCaseAndTrims() {
-        let link = PairingLink.parse(URL(string: "saunabridge://pair?host=sauna.example.org&code=%20a5ej-ge9w%20")!)
+        let link = PairingLink.parse(URL(string: "saunabridge://pair?host=sauna.jb23.myds.me&code=%20a5ej-ge9w%20")!)
         #expect(link?.code == "A5EJ-GE9W")
     }
 
@@ -37,6 +37,23 @@ import Testing
     ])
     func rejectsMalformed(_ s: String) {
         #expect(PairingLink.parse(URL(string: s)!) == nil)
+    }
+
+    /// The bridge host is pinned to the passkey relying party: a link can never redirect pairing.
+    @Test(arguments: [
+        "sauna.example.org",
+        "evil.com",
+        "other.jb23.myds.me",
+        "sauna.jb23.myds.me.evil.com",
+        "jb23.myds.me",
+    ])
+    func rejectsOtherValidHosts(_ host: String) {
+        #expect(PairingLink.parse(URL(string: "saunabridge://pair?host=\(host)&code=A5EJ-GE9W")!) == nil)
+    }
+
+    @Test func acceptsPinnedHostInAnyCase() {
+        #expect(PairingLink.parse(URL(string: "saunabridge://pair?host=SAUNA.JB23.MYDS.ME&code=a5ej")!)
+            == PairingLink(host: SaunaConfig.relyingParty, code: "A5EJ"))
     }
 
     @Test func inMemoryStoreRoundTrip() throws {

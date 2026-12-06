@@ -3,6 +3,7 @@ import SaunaKit
 import UIKit
 
 /// Passkey ceremonies with AuthenticationServices for the relying party `SaunaConfig.relyingParty`.
+/// Options for any other relying party are refused (`.unavailable`, so the PIN remains).
 /// The user dismissing Face ID maps to `.cancelled`, every other failure to `.unavailable`.
 struct PlatformPasskeys: PasskeyAuthorizing {
     func assert(_ o: AssertionOptions) async throws -> String {
@@ -15,6 +16,7 @@ struct PlatformPasskeys: PasskeyAuthorizing {
 
     @MainActor
     private static func assertion(_ o: AssertionOptions) async throws -> String {
+        guard o.rpID == SaunaConfig.relyingParty else { throw PasskeyError.unavailable }
         let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: SaunaConfig.relyingParty)
         let request = provider.createCredentialAssertionRequest(challenge: o.challenge)
         request.userVerificationPreference = .required
@@ -32,6 +34,7 @@ struct PlatformPasskeys: PasskeyAuthorizing {
 
     @MainActor
     private static func registration(_ o: RegistrationOptions) async throws -> String {
+        guard o.rpID == SaunaConfig.relyingParty else { throw PasskeyError.unavailable }
         let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: SaunaConfig.relyingParty)
         let request = provider.createCredentialRegistrationRequest(challenge: o.challenge, name: o.userName, userID: o.userID)
         request.userVerificationPreference = .required
