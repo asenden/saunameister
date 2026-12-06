@@ -107,7 +107,7 @@ class SessionTracker:
 
     def _is_flat(self, session_id: int, started_at: datetime, now: datetime) -> bool:
         since = now - NOT_RISING_WINDOW
-        if started_at > since:
+        if started_at >= since:
             return False
         temps = [
             p.temperature
