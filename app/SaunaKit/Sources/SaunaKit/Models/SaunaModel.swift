@@ -17,6 +17,8 @@ public final class SaunaModel {
     @ObservationIgnored private let clock: () -> Date
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private var targetTask: Task<Void, Never>?
+    /// Bumped when a command starts and when it finishes; a poll that began earlier is discarded.
+    @ObservationIgnored private var generation = 0
 
     static let debounce: Duration = .milliseconds(800)
 
@@ -38,7 +40,15 @@ public final class SaunaModel {
 
     public func refresh() async {
         guard !needsPairing else { return }
-        do { apply(try await api.status()) } catch { handle(error) }
+        let started = generation
+        do {
+            let reply = try await api.status()
+            guard generation == started else { return }   // a command ran meanwhile: this answer is older
+            apply(reply)
+        } catch {
+            guard generation == started || (error as? ClientError) == .unauthorized else { return }
+            handle(error)
+        }
     }
 
     /// Polls every 10 s while heating or ready, otherwise every 30 s. Ends on cancellation or unpairing.
@@ -99,6 +109,7 @@ public final class SaunaModel {
 
     public func setBrightness(_ which: LightKind, _ brightness: Int) async {
         guard let state = lightState(which) else { return }
+        let brightness = min(max(brightness, 1), 10)
         await send { try await $0.setLight(which, on: state.on, brightness: brightness) }
     }
 
@@ -106,6 +117,8 @@ public final class SaunaModel {
     public func stop() async {
         cancelPendingTarget()
         guard !needsPairing else { return }
+        generation += 1
+        defer { generation += 1 }
         do {
             apply(try await api.stop())
         } catch ClientError.decoding {
@@ -132,11 +145,15 @@ public final class SaunaModel {
 
     private func send(_ command: (any BridgeAPI) async throws -> StatusDTO) async {
         guard !needsPairing else { return }
+        generation += 1
+        defer { generation += 1 }
         do { apply(try await command(api)) } catch { handle(error) }
     }
 
     private func sendTarget(_ value: Int) async {
         guard !needsPairing else { return }
+        generation += 1
+        defer { generation += 1 }
         let mode = status?.mode
         let value = mode.map { min(max(value, $0.temperatureRange.lowerBound), $0.temperatureRange.upperBound) } ?? value
         do {

@@ -174,6 +174,8 @@ private func waitUntil(_ condition: @Sendable () -> Bool) async {
     await rig.model.setBrightness(.sunset, 4)
     await rig.model.setBathingTime(set: true, hours: 1, minutes: 30)
     #expect(api.calls.suffix(2) == ["setLight(sunset,on=true,brightness=4)", "setBathingTime(true,1,30)"])
+    await rig.model.setBrightness(.main, 99); await rig.model.setBrightness(.main, 0)
+    #expect(api.calls.suffix(2) == ["setLight(main,on=false,brightness=10)", "setLight(main,on=false,brightness=1)"])
 }
 
 @MainActor @Test func levelGoesToModeSpecificEndpoint() async throws {
@@ -204,4 +206,24 @@ private func waitUntil(_ condition: @Sendable () -> Bool) async {
     // No App Group in a test process: loading fails soft, saving is a no-op.
     #expect(AppGroupSnapshotStore(appGroup: "group.invalid.test").load() == nil)
     AppGroupSnapshotStore(appGroup: "group.invalid.test").save(s, at: Date())
+}
+
+@MainActor @Test func stalePollDoesNotOverwriteStopResult() async throws {
+    var heating = try statusFixture("status_heating"); heating.mode = .sauna
+    let api = FakeBridge(status: heating)
+    let rig = Rig(api); let m = rig.model
+    await m.refresh()
+    api.hang("status")
+    let model = m
+    let poll = Task { @MainActor in await model.refresh() }
+    await waitUntil { api.calls.filter { $0 == "status" }.count == 2 }   // poll in flight, will answer "heating"
+    var off = heating; off.state = .off
+    api.status = off
+    await m.stop()
+    #expect(m.status == off)
+    rig.snapshots.save(off, at: Date(timeIntervalSince1970: 7))
+    api.hang("status", false)                                             // old poll answer lands now
+    await poll.value
+    #expect(m.status == off)
+    #expect(rig.snapshots.load()?.savedAt == Date(timeIntervalSince1970: 7))   // not re-snapshotted
 }

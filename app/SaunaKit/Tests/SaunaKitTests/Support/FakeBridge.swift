@@ -10,7 +10,8 @@ import Synchronization
 ///   A call is recorded before it fails or hangs.
 /// - `status` is what every status-returning method answers (default: decoded `status_off`).
 /// - `failNext("stop", error)` makes the next call of that bare method name throw (queued, FIFO).
-/// - `hang("setTemperature", true)` / `hangSetTemperature` suspend that method until cancelled.
+/// - `hang("setTemperature", true)` / `hangSetTemperature` suspend that method until cancelled or until
+///   `hang(method, false)` releases it (a released call then answers with the status as of its start).
 final class FakeBridge: BridgeAPI, Sendable {
     private struct State {
         var calls: [String] = []
@@ -54,13 +55,16 @@ final class FakeBridge: BridgeAPI, Sendable {
             let failure = s.failures[method]?.isEmpty == false ? s.failures[method]!.removeFirst() : nil
             return (s.hanging.contains(method), failure)
         }
-        if hangs { try await Task.sleep(for: .seconds(3600)) }
+        if hangs {
+            while state.withLock({ $0.hanging.contains(method) }) { try await Task.sleep(for: .milliseconds(2)) }
+        }
         if let failure { throw failure }
     }
 
     private func statusReply(_ method: String, _ args: String = "") async throws -> StatusDTO {
+        let reply = status
         try await enter(method, args)
-        return status
+        return reply
     }
 
     // MARK: status & control
