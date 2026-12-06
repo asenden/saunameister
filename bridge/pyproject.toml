@@ -1,0 +1,35 @@
+[project]
+name = "sauna-bridge"
+version = "0.1.0"
+description = "Companion service that polls and controls a Klafs sauna and serves a JSON API"
+requires-python = ">=3.13"
+dependencies = [
+    "beautifulsoup4>=4.15.0",
+    "fastapi>=0.165.2",
+    "httpx[http2]>=0.29.0",
+    "pyjwt[crypto]>=2.15.1",
+    "qrcode>=8.2",
+    "uvicorn>=0.55.0",
+    "webauthn>=2.2",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["sauna_bridge"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "respx>=0.23.1",
+    "soft-webauthn>=0.1.3",
+]
