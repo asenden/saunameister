@@ -232,3 +232,30 @@ def test_webauthn_challenge_cannot_serve_as_pin_challenge(passkeys, guard):
     opts = json.loads(passkeys.registration_options(1, "Albrecht", c.id, "2468"))
     with pytest.raises(InvalidChallenge):
         passkeys.registration_options(1, "Albrecht", opts["challenge_id"], "2468")
+
+
+class CopiedCredentialDevice(UVSoftWebauthnDevice):
+    """An authenticator that registers someone else's credential_id under its own key."""
+
+    def __init__(self, credential_id: bytes):
+        super().__init__()
+        self._copied_id = credential_id
+
+    def cred_init(self, rp_id, user_handle):
+        super().cred_init(rp_id, user_handle)
+        self.credential_id = self._copied_id
+
+
+@pytest.mark.parametrize("revoke_victim", [False, True])
+def test_duplicate_credential_id_rejected(
+    passkeys, guard, store, clock, registered_soft_device, revoke_victim
+):
+    victim_id = registered_soft_device.credential_id
+    attacker_device = store.create_device("iPad", "Fremd", "hash-2", clock.now())  # device 2
+    if revoke_victim:
+        store.revoke_device(1)
+    attacker = CopiedCredentialDevice(victim_id)
+    with pytest.raises(PasskeyInvalid):
+        register(passkeys, guard, attacker, device_id=attacker_device)
+    assert store.passkeys_for_device(attacker_device) == []
+    assert [p.credential_id for p in store.passkeys_for_device(1)] == [victim_id]

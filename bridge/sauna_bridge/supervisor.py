@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from datetime import datetime
 
 from sauna_bridge.clock import Clock
 from sauna_bridge.klafs.client import KlafsClient, KlafsError
@@ -18,7 +19,12 @@ Sleep = Callable[[float], Awaitable[None]]
 
 
 class StartSupervisor:
-    """Checks that a remote start really took effect; retries the start exactly once."""
+    """Checks that a remote start really took effect; retries the start exactly once.
+
+    Success means the sauna was seen active (or scheduled, for a scheduled start) at any
+    poll since started(), not only at the check itself: if it heated and was then switched
+    off at the panel or in the Klafs app, it must not be switched on again.
+    """
 
     def __init__(
         self,
@@ -39,7 +45,10 @@ class StartSupervisor:
 
     def started(self, scheduled: tuple[int, int] | None, device_id: int) -> None:
         self.stopped()
-        self._task = asyncio.get_running_loop().create_task(self._supervise(scheduled, device_id))
+        since = self._clock.now()
+        self._task = asyncio.get_running_loop().create_task(
+            self._supervise(scheduled, device_id, since)
+        )
 
     def stopped(self) -> None:
         if self._task is not None and not self._task.done():
@@ -54,10 +63,12 @@ class StartSupervisor:
         except asyncio.CancelledError:
             pass
 
-    async def _supervise(self, scheduled: tuple[int, int] | None, device_id: int) -> None:
+    async def _supervise(
+        self, scheduled: tuple[int, int] | None, device_id: int, since: datetime
+    ) -> None:
         try:
             await self._sleep(RETRY_AFTER_SECONDS)
-            if await self._succeeded(scheduled, device_id):
+            if await self._succeeded(scheduled, device_id, since):
                 return
             self._store.log_event(self._clock.now(), device_id, "start_retry")
             try:
@@ -68,7 +79,7 @@ class StartSupervisor:
                     self._clock.now(), device_id, "start_retry_failed", str(e)
                 )
             await self._sleep(GIVE_UP_AFTER_SECONDS - RETRY_AFTER_SECONDS)
-            if await self._succeeded(scheduled, device_id):
+            if await self._succeeded(scheduled, device_id, since):
                 return
             await self._alert("start_failed")
         except asyncio.CancelledError:
@@ -76,9 +87,18 @@ class StartSupervisor:
         except Exception:
             log.exception("start supervision crashed")
 
-    async def _succeeded(self, scheduled: tuple[int, int] | None, device_id: int) -> bool:
+    async def _succeeded(
+        self, scheduled: tuple[int, int] | None, device_id: int, since: datetime
+    ) -> bool:
         status = await self._poller.poll_once(started_by=device_id)
-        return status is not None and _is_success(status, scheduled)
+        if status is not None and _is_success(status, scheduled):
+            return True
+        # Every poll (this one and the background loop's) updates the poller's markers; a
+        # session row is only ever opened by a poll that saw the sauna active.
+        seen = [self._poller.active_seen_at]
+        if scheduled is not None:
+            seen.append(self._poller.scheduled_seen_at)
+        return any(at is not None and at >= since for at in seen)
 
 
 def _is_success(status: SaunaStatus, scheduled: tuple[int, int] | None) -> bool:

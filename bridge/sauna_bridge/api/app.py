@@ -190,7 +190,10 @@ def create_app(c: Container, *, run_background: bool = True) -> FastAPI:
 
     async def after_command(device: DeviceRow, action: str, detail: str = "") -> dict:
         c.store.log_event(c.clock.now(), device.id, action, detail)
-        await c.poller.poll_once(started_by=device.id)
+        if await c.poller.poll_once(started_by=device.id) is not None:
+            # the state may have changed (e.g. off -> heating): let the background loop pick
+            # its interval for the new state now instead of after the old, longer one
+            c.poller.poke()
         return current_status()
 
     async def programs_list() -> list[dict]:

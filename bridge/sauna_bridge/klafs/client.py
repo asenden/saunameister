@@ -41,6 +41,17 @@ class _NotLoggedIn(Exception):
     pass
 
 
+def _login_page(page: httpx.Response) -> BeautifulSoup | None:
+    """The parsed page if it is a 200 page with a login form (password field), else None."""
+    if page.status_code != 200:
+        return None
+    doc = BeautifulSoup(page.text, "html.parser")
+    for form in doc.find_all("form"):
+        if form.find("input", attrs={"name": "Password"}) is not None:
+            return doc
+    return None
+
+
 class KlafsClient:
     def __init__(self, settings: Settings, http: httpx.AsyncClient | None = None):
         self._settings = settings
@@ -79,12 +90,17 @@ class KlafsClient:
         try:
             self._http.cookies.clear()
             page = await self._http.get(LOGIN_PATH)
+            # Only a real login form may receive the credentials: answering a maintenance
+            # or error page with a POST would be misread as a (sticky) bad_credentials.
+            login_page = _login_page(page)
+            if login_page is None:
+                raise KlafsUnavailable(
+                    f"login page unavailable (HTTP {page.status_code}, no login form)"
+                )
             form = {"UserName": self._settings.klafs_username,
                     "Password": self._settings.klafs_password,
                     "RememberMe": "false"}
-            token = BeautifulSoup(page.text, "html.parser").find(
-                "input", attrs={"name": "__RequestVerificationToken"}
-            )
+            token = login_page.find("input", attrs={"name": "__RequestVerificationToken"})
             if token is not None and token.get("value"):
                 form["__RequestVerificationToken"] = str(token["value"])
             resp = await self._http.post(LOGIN_PATH, data=form)
@@ -183,7 +199,7 @@ class KlafsClient:
             raise KlafsUnavailable(str(data.get("ErrorMessage") or "GetData failed"))
         try:
             return SaunaStatus.from_klafs(data)
-        except (KeyError, ValueError) as e:
+        except (KeyError, ValueError, TypeError) as e:
             raise KlafsUnavailable(f"unexpected GetData payload: {e!r}") from e
 
     async def get_programs(self) -> list[Program]:

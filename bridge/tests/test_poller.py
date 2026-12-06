@@ -1,5 +1,6 @@
 import asyncio
 import dataclasses
+import logging
 
 import pytest
 
@@ -191,3 +192,68 @@ async def test_concurrent_poll_once_calls_do_not_overlap(poller, fake_client):
     fake_client.get_status = slow_get_status
     results = await asyncio.gather(poller.poll_once(), poller.poll_once())
     assert all(r is not None for r in results) and max_in_flight == 1
+
+
+async def test_poller_remembers_when_it_last_saw_active_and_scheduled(
+    poller, fake_client, fake_clock
+):
+    assert poller.active_seen_at is None and poller.scheduled_seen_at is None
+    fake_client.statuses = [st("heating", 30), st("off", 30), st("scheduled", 20, powered_on=False)]
+    await poller.poll_once()
+    seen = fake_clock.now()
+    fake_clock.advance(30)
+    await poller.poll_once()
+    assert poller.active_seen_at == seen  # an off poll does not erase it
+    fake_clock.advance(30)
+    await poller.poll_once()
+    assert poller.scheduled_seen_at == fake_clock.now() and poller.active_seen_at == seen
+
+
+def _poller_logs(caplog):
+    return [(r.levelno, r.getMessage()) for r in caplog.records if r.name == "sauna_bridge.poller"]
+
+
+async def test_bad_credentials_logged_once_in_german(poller, fake_client, caplog):
+    fake_client.raise_auth("bad_credentials")
+    with caplog.at_level(logging.INFO, logger="sauna_bridge.poller"):
+        await poller.poll_once()
+        await poller.poll_once()
+    assert _poller_logs(caplog) == [
+        (
+            logging.WARNING,
+            "Klafs-Anmeldung abgelehnt (bad_credentials) – keine weiteren Anmeldeversuche bis"
+            " zum Neustart. Zugangsdaten in .env prüfen, erst dann neu starten.",
+        )
+    ]
+
+
+async def test_account_locked_logged_once_in_german(poller, fake_client, caplog):
+    fake_client.raise_auth("account_locked")
+    with caplog.at_level(logging.INFO, logger="sauna_bridge.poller"):
+        await poller.poll_once()
+        await poller.poll_once()
+    assert _poller_logs(caplog) == [
+        (
+            logging.WARNING,
+            "Klafs-Konto gesperrt (account_locked, Sicherheitskontrolle) – keine weiteren"
+            " Anmeldeversuche bis zum Neustart. Konto in der Klafs-App entsperren, erst dann"
+            " neu starten.",
+        )
+    ]
+
+
+async def test_unreachable_and_recovery_logged_on_transition_only(poller, fake_client, caplog):
+    with caplog.at_level(logging.INFO, logger="sauna_bridge.poller"):
+        fake_client.statuses = [st("off", 20)]
+        await poller.poll_once()  # ok -> ok: nothing
+        fake_client.raise_unavailable()
+        for _ in range(3):
+            await poller.poll_once()
+        fake_client.error = None
+        fake_client.statuses = [st("off", 20), st("off", 20)]
+        await poller.poll_once()
+        await poller.poll_once()
+    assert _poller_logs(caplog) == [
+        (logging.WARNING, "Klafs-Server nicht erreichbar (down) – neuer Versuch mit Wartezeit."),
+        (logging.INFO, "Verbindung zu Klafs wieder in Ordnung."),
+    ]

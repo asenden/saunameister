@@ -1,3 +1,5 @@
+import logging
+import sqlite3
 from datetime import UTC, datetime
 
 import pytest
@@ -141,3 +143,16 @@ def test_cli_pair(monkeypatch, capsys, tmp_path):
     auth = DeviceAuth(store, load_settings(), SystemClock())
     assert auth.pair(code, "x", "y")[0] > 0
     store.close()
+
+
+def test_touch_device_failure_does_not_block_authentication(auth, store, monkeypatch, caplog):
+    pc = auth.create_pairing_code()
+    dev_id, token = auth.pair(pc.code, "iPhone", "Mia")
+
+    def disk_full(*_):
+        raise sqlite3.OperationalError("database or disk is full")
+
+    monkeypatch.setattr(store, "touch_device", disk_full)
+    with caplog.at_level(logging.WARNING, logger="sauna_bridge.auth"):
+        assert auth.authenticate(f"Bearer {token}").id == dev_id
+    assert any("disk is full" in r.getMessage() for r in caplog.records)

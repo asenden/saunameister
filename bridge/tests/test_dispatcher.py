@@ -36,12 +36,13 @@ def unix(dt):
 # --- brief ---------------------------------------------------------------------------
 
 
-async def test_session_start_sends_push_to_start(dispatcher, store, sent):
+async def test_session_start_sends_push_to_start(dispatcher, store, sent, clock):
     dev = paired(store, push_to_start_token=PTS)  # noqa: F841
     await dispatcher.on_status(st("heating", 30), [ev(EventKind.SESSION_STARTED)], None)
     p = sent.only(token=PTS)
     assert p.payload["aps"]["event"] == "start" and p.payload["aps"]["attributes-type"] == "SaunaActivityAttributes"
     assert p.payload["aps"]["content-state"]["target_temperature"] == 80
+    assert p.payload["aps"]["stale-date"] == unix(clock.now()) + 180  # same window as updates
 
 
 async def test_update_throttling(dispatcher, store, sent, clock):

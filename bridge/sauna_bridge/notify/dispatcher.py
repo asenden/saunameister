@@ -133,6 +133,7 @@ class Dispatcher:
                     "timestamp": _unix(now),
                     "event": "start",
                     "content-state": content,
+                    "stale-date": _unix(now + STALE_AFTER),
                     "attributes-type": ATTRIBUTES_TYPE,
                     "attributes": ATTRIBUTES,
                     "alert": {"title": "Sauna heizt auf", "body": f"Ziel {target} °C"},

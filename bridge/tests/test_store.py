@@ -1,4 +1,5 @@
 import json
+import sqlite3
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -147,6 +148,18 @@ def test_passkey_of_revoked_device_hidden(store, t0):
     store.add_passkey(d, b"cid", b"pub", 0)
     store.revoke_device(d)
     assert store.passkey_by_credential_id(b"cid") is None
+
+
+def test_credential_id_is_unique_even_across_revoked_devices(store, t0):
+    d1 = store.create_device("a", "p", "h1", t0)
+    d2 = store.create_device("b", "q", "h2", t0)
+    store.add_passkey(d1, b"cid", b"pub", 0)
+    store.revoke_device(d1)
+    with pytest.raises(sqlite3.IntegrityError):
+        store.add_passkey(d2, b"cid", b"other", 0)
+    # the failed insert leaves no open transaction behind: later writes still work
+    assert store.add_passkey(d2, b"cid2", b"pub2", 0) > 0
+    assert [p.credential_id for p in store.passkeys_for_device(d2)] == [b"cid2"]
 
 
 def test_has_passkeys_ignores_revoked_devices(store, t0):

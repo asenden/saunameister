@@ -26,6 +26,28 @@ _AUTH_STATUS: dict[str, BridgeStatus] = {
 }
 
 
+def _log_transition(new: BridgeStatus, reason: str) -> None:
+    """Logs each bridge-status change once (operators set the bridge up via the log)."""
+    match new:
+        case "klafs_login_failed":
+            log.warning(
+                "Klafs-Anmeldung abgelehnt (bad_credentials) – keine weiteren Anmeldeversuche"
+                " bis zum Neustart. Zugangsdaten in .env prüfen, erst dann neu starten."
+            )
+        case "klafs_account_locked":
+            log.warning(
+                "Klafs-Konto gesperrt (account_locked, Sicherheitskontrolle) – keine weiteren"
+                " Anmeldeversuche bis zum Neustart. Konto in der Klafs-App entsperren, erst"
+                " dann neu starten."
+            )
+        case "klafs_unreachable":
+            log.warning(
+                "Klafs-Server nicht erreichbar (%s) – neuer Versuch mit Wartezeit.", reason
+            )
+        case "ok":
+            log.info("Verbindung zu Klafs wieder in Ordnung.")
+
+
 class Poller:
     def __init__(
         self,
@@ -52,6 +74,9 @@ class Poller:
         self.latest_at: datetime | None = None
         self.forecast: datetime | None = None
         self.bridge_status: BridgeStatus = "ok"
+        # last poll that saw the sauna active / scheduled; never reset by a later "off"
+        self.active_seen_at: datetime | None = None
+        self.scheduled_seen_at: datetime | None = None
 
     async def poll_once(self, started_by: int | None = None) -> SaunaStatus | None:
         async with self._poll_lock:
@@ -63,14 +88,18 @@ class Poller:
         except KlafsAuthError as e:
             await self._set_bridge_status(_AUTH_STATUS[e.kind])
             return None
-        except KlafsUnavailable:
+        except KlafsUnavailable as e:
             self._backoff_index = min(self._backoff_index + 1, len(_BACKOFF) - 1)
-            await self._set_bridge_status("klafs_unreachable")
+            await self._set_bridge_status("klafs_unreachable", reason=str(e))
             return None
 
         self._backoff_index = -1
         now = self._clock.now()
         self.latest, self.latest_at = status, now
+        if status.is_active:
+            self.active_seen_at = now
+        if status.state is SaunaState.SCHEDULED:
+            self.scheduled_seen_at = now
         events = self._tracker.ingest(status, started_by)
         self.forecast = self._compute_forecast(status, now)
         await self._set_bridge_status("ok")
@@ -89,10 +118,11 @@ class Poller:
             now, status.current_temperature, status.target_temperature, history, recent
         )
 
-    async def _set_bridge_status(self, new: BridgeStatus) -> None:
+    async def _set_bridge_status(self, new: BridgeStatus, reason: str = "") -> None:
         if new == self.bridge_status:
             return
         self.bridge_status = new
+        _log_transition(new, reason)
         try:
             await self._on_bridge_status(new)
         except Exception:

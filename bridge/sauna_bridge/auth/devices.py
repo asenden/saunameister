@@ -1,11 +1,15 @@
 import hashlib
+import logging
 import secrets
+import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from sauna_bridge.clock import Clock
 from sauna_bridge.config import Settings
 from sauna_bridge.store import DeviceRow, Store
+
+log = logging.getLogger("sauna_bridge.auth")
 
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 CODE_LENGTH = 8
@@ -83,5 +87,9 @@ class DeviceAuth:
         device = self._store.device_by_token_hash(hash_secret(token))
         if device is None:
             raise Unauthorized("Unknown or revoked token")
-        self._store.touch_device(device.id, self._clock.now())
+        try:
+            self._store.touch_device(device.id, self._clock.now())
+        except sqlite3.Error as e:
+            # last_seen is informational: a full disk must never block Stop
+            log.warning("could not update last_seen of device %s: %s", device.id, e)
         return device

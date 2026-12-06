@@ -81,7 +81,7 @@ CREATE TABLE IF NOT EXISTS passkeys (
     public_key BLOB NOT NULL,
     sign_count INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS idx_passkeys_cid ON passkeys(credential_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_passkeys_cid ON passkeys(credential_id);
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     at TEXT NOT NULL,
@@ -221,8 +221,12 @@ class Store:
 
     def _write(self, sql: str, params: tuple = ()) -> sqlite3.Cursor:
         with self._lock:
-            cur = self._db.execute(sql, params)
-            self._db.commit()
+            try:
+                cur = self._db.execute(sql, params)
+                self._db.commit()
+            except sqlite3.Error:
+                self._db.rollback()  # never leave a failed write's transaction open
+                raise
             return cur
 
     def _all(self, sql: str, params: tuple = ()) -> list[sqlite3.Row]:

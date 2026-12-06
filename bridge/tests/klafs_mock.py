@@ -29,6 +29,10 @@ class KlafsMock:
             )
         )
 
+    def login_page(self, response: httpx.Response) -> None:
+        """Replaces what GET /Account/Login serves (e.g. a maintenance page)."""
+        self.router.get("/Account/Login").mock(return_value=response)
+
     def _record(self, request: httpx.Request) -> None:
         self.requests.append(request)
 

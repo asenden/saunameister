@@ -1,6 +1,7 @@
 import asyncio
 import dataclasses
 import json
+import sqlite3
 from datetime import timedelta
 
 import httpx
@@ -486,6 +487,17 @@ async def test_stop_works_while_start_locked(api, auth_headers, fake_client, loc
     assert r.status_code == 200 and ("stop",) in fake_client.calls and supervisor.stopped_calls == 1
 
 
+async def test_stop_works_when_last_seen_cannot_be_written(
+    api, auth_headers, fake_client, container, monkeypatch
+):
+    def io_error(*_):
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(container.store, "touch_device", io_error)
+    r = await api.post("/api/v1/control/stop", headers=auth_headers)
+    assert r.status_code == 200 and ("stop",) in fake_client.calls
+
+
 async def test_stop_tells_supervisor_before_klafs(api, auth_headers, fake_client, supervisor):
     seen = []
     orig = fake_client.stop
@@ -504,6 +516,41 @@ async def test_stop_reports_klafs_failure(api, auth_headers, fake_client, superv
     r = await api.post("/api/v1/control/stop", headers=auth_headers)
     assert r.status_code == 503 and r.json()["error"] == "klafs_unreachable"
     assert supervisor.stopped_calls == 1
+
+
+@pytest.fixture
+def pokes(container, monkeypatch):
+    calls = []
+    monkeypatch.setattr(container.poller, "poke", lambda: calls.append(True))
+    return calls
+
+
+@pytest.mark.parametrize(
+    "path,body",
+    [
+        ("/api/v1/control/stop", None),
+        ("/api/v1/control/temperature", {"temperature": 85}),
+        ("/api/v1/control/light", {"light": "main", "on": True, "brightness": 5}),
+    ],
+)
+async def test_successful_command_pokes_poll_loop(api, auth_headers, polled, pokes, path, body):
+    r = await api.post(path, headers=auth_headers, json=body)
+    assert r.status_code == 200 and pokes == [True]
+
+
+async def test_failed_command_does_not_poke(api, auth_headers, fake_client, pokes):
+    fake_client.fail_next("stop", KlafsUnavailable("down"))
+    r = await api.post("/api/v1/control/stop", headers=auth_headers)
+    assert r.status_code == 503 and pokes == []
+
+
+async def test_no_poke_when_status_read_after_command_fails(
+    api, auth_headers, fake_client, polled, pokes
+):
+    # the loop keeps its backoff: no extra early poll (and so no extra login) after a failure
+    fake_client.fail_next("get_status", KlafsUnavailable("down"))
+    r = await api.post("/api/v1/control/stop", headers=auth_headers)
+    assert r.status_code == 200 and ("stop",) in fake_client.calls and pokes == []
 
 
 async def test_stop_works_with_open_challenge(api, auth_headers, fake_client):

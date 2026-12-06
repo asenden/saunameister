@@ -5,6 +5,7 @@ each ceremony is single-use and bound to the requesting device.
 """
 
 import json
+import sqlite3
 
 from webauthn import (
     generate_authentication_options,
@@ -77,12 +78,16 @@ class PasskeyService:
             )
         except WebAuthnException as e:
             raise PasskeyInvalid(str(e)) from e
-        return self._store.add_passkey(
-            device_id,
-            verified.credential_id,
-            verified.credential_public_key,
-            verified.sign_count,
-        )
+        try:
+            return self._store.add_passkey(
+                device_id,
+                verified.credential_id,
+                verified.credential_public_key,
+                verified.sign_count,
+            )
+        except sqlite3.IntegrityError as e:
+            # credential_id is unique (revoked devices included): a copied id is rejected
+            raise PasskeyInvalid("credential id already registered") from e
 
     def authentication_options(self, device_id: int) -> tuple[Challenge, str]:
         challenge = self._guard.new_challenge(device_id, "start")

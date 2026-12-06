@@ -1,3 +1,4 @@
+import httpx
 import pytest
 
 from sauna_bridge.klafs.client import (
@@ -198,3 +199,75 @@ async def test_sticky_auth_failure_traceback_does_not_grow(client, mock_klafs):
     assert e.value is first.value
     assert depth(e.value) <= baseline
     assert mock_klafs.login_posts == 1
+
+
+MAINTENANCE = (
+    "<html><head><title>Wartung</title></head><body><h1>Wartungsarbeiten</h1>"
+    "<p>Die KLAFS Sauna App ist in Kürze wieder erreichbar.</p></body></html>"
+)
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        httpx.Response(200, text=MAINTENANCE, headers={"content-type": "text/html"}),
+        httpx.Response(503, text="Service Unavailable"),
+        httpx.Response(200, text="<form><input name='UserName'></form>"),  # no password field
+    ],
+    ids=["maintenance-200", "status-503", "no-password-field"],
+)
+async def test_no_login_post_without_real_login_form(
+    client, mock_klafs, fixtures_dir, page
+):
+    mock_klafs.login_ok()
+    mock_klafs.login_page(page)
+    with pytest.raises(KlafsUnavailable):
+        await client.get_status()
+    assert mock_klafs.login_posts == 0
+    assert client.auth_failure is None  # not sticky: the next poll may try again
+    # once Klafs serves the login form again, the normal login works
+    mock_klafs.login_page(
+        httpx.Response(
+            200,
+            text=(fixtures_dir / "login_page.html").read_text(),
+            headers={"content-type": "text/html"},
+        )
+    )
+    mock_klafs.getdata(fixtures_dir / "getdata_off.json")
+    assert (await client.get_status()).current_temperature == 46
+    assert mock_klafs.login_posts == 1
+
+
+async def test_login_posts_credentials_from_real_form(client, mock_klafs, fixtures_dir):
+    posted = []
+
+    def handler(request):
+        posted.append(dict(httpx.QueryParams(request.content.decode())))
+        mock_klafs.login_posts += 1
+        return httpx.Response(
+            302, headers={"Location": "/SaunaApp", "Set-Cookie": ".ASPXAUTH=abc; Path=/"}
+        )
+
+    mock_klafs.login_ok()
+    mock_klafs.router.post("/Account/Login").mock(side_effect=handler)
+    mock_klafs.getdata(fixtures_dir / "getdata_off.json")
+    await client.get_status()
+    assert posted == [{"UserName": "test-user", "Password": "test-password", "RememberMe": "false"}]
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"showRemainingBathingTime": True, "remainingBathingHours": None},  # None * 60
+        {"currentTemperature": "46"},  # str > int
+    ],
+)
+async def test_malformed_status_payload_is_unavailable(client, mock_klafs, fixtures_dir, override):
+    import json
+
+    data = json.loads((fixtures_dir / "getdata_off.json").read_text())
+    data.update(override)
+    mock_klafs.login_ok()
+    mock_klafs.getdata(data)
+    with pytest.raises(KlafsUnavailable, match="unexpected GetData payload"):
+        await client.get_status()
