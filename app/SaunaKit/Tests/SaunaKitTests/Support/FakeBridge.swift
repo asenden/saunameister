@@ -12,18 +12,32 @@ import Synchronization
 /// - `failNext("stop", error)` makes the next call of that bare method name throw (queued, FIFO).
 /// - `hang("setTemperature", true)` / `hangSetTemperature` suspend that method until cancelled or until
 ///   `hang(method, false)` releases it (a released call then answers with the status as of its start).
+/// - `challenges` is a queue: successive `startChallenge()`/`passkeyChallenge()` calls take its ids in order
+///   (`challenge-1` once it is empty). Start challenges carry `passkeyOptions`, registration challenges never do.
+/// - `startCalls` records every `start` request (before it fails); `registrationOptions` is what
+///   `passkeyOptions(challengeID:pin:userName:)` answers.
 final class FakeBridge: BridgeAPI, Sendable {
+    struct StartCall: Equatable {
+        var challengeID: String
+        var method: StartMethod
+        var at: String?
+    }
+
     private struct State {
         var calls: [String] = []
         var status: StatusDTO
+        var challenges: [String]
+        var passkeyOptions: String?
+        var registrationOptions = "{}"
+        var startCalls: [StartCall] = []
         var failures: [String: [ClientError]] = [:]
         var hanging: Set<String> = []
     }
     private let state: Mutex<State>
 
-    init(status: StatusDTO? = nil) {
+    init(status: StatusDTO? = nil, challenges: [String] = [], passkeyOptions: String? = nil) {
         let initial = status ?? (try! statusFixture("status_off"))
-        state = Mutex(State(status: initial))
+        state = Mutex(State(status: initial, challenges: challenges, passkeyOptions: passkeyOptions))
     }
 
     // MARK: configuration & inspection
@@ -34,6 +48,18 @@ final class FakeBridge: BridgeAPI, Sendable {
         get { state.withLock { $0.status } }
         set { state.withLock { $0.status = newValue } }
     }
+
+    var passkeyOptions: String? {
+        get { state.withLock { $0.passkeyOptions } }
+        set { state.withLock { $0.passkeyOptions = newValue } }
+    }
+
+    var registrationOptions: String {
+        get { state.withLock { $0.registrationOptions } }
+        set { state.withLock { $0.registrationOptions = newValue } }
+    }
+
+    var startCalls: [StartCall] { state.withLock { $0.startCalls } }
 
     func failNext(_ method: String, _ error: ClientError) {
         state.withLock { $0.failures[method, default: []].append(error) }
@@ -84,23 +110,35 @@ final class FakeBridge: BridgeAPI, Sendable {
 
     // MARK: guarded start
 
+    private func nextChallenge(withOptions: Bool) -> StartChallenge {
+        state.withLock { s in
+            let id = s.challenges.isEmpty ? "challenge-1" : s.challenges.removeFirst()
+            return StartChallenge(
+                challengeID: id,
+                expiresAt: Date(timeIntervalSince1970: 4_000_000_000),
+                passkeyOptions: withOptions ? s.passkeyOptions : nil
+            )
+        }
+    }
+
     func startChallenge() async throws -> StartChallenge {
         try await enter("startChallenge")
-        return StartChallenge(challengeID: "challenge-1", expiresAt: Date(timeIntervalSince1970: 4_000_000_000))
+        return nextChallenge(withOptions: true)
     }
     func start(challengeID: String, method: StartMethod, at: String?) async throws -> StatusDTO {
-        try await statusReply("start", challengeID)
+        state.withLock { $0.startCalls.append(StartCall(challengeID: challengeID, method: method, at: at)) }
+        return try await statusReply("start", challengeID)
     }
 
     // MARK: passkey registration
 
     func passkeyChallenge() async throws -> StartChallenge {
         try await enter("passkeyChallenge")
-        return StartChallenge(challengeID: "challenge-1", expiresAt: Date(timeIntervalSince1970: 4_000_000_000))
+        return nextChallenge(withOptions: false)
     }
     func passkeyOptions(challengeID: String, pin: String, userName: String) async throws -> String {
         try await enter("passkeyOptions", challengeID)
-        return "{}"
+        return registrationOptions
     }
     func registerPasskey(challengeID: String, credentialJSON: String) async throws -> Int {
         try await enter("registerPasskey", challengeID)
