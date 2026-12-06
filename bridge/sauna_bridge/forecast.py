@@ -33,9 +33,9 @@ def _band_minutes_per_k(curve: list[Point], b: int) -> float | None:
     pts = sorted((p for p in curve if p.temperature is not None), key=lambda p: p.at)
     if not pts or pts[0].temperature > b:
         return None  # curve starts inside/above the band: it never crossed b
-    lo = next(p for p in pts if p.temperature >= b)
+    lo = next((p for p in pts if p.temperature >= b), None)
     hi = next((p for p in pts if p.temperature >= b + BAND_K), None)
-    if hi is None or hi.at <= lo.at:
+    if lo is None or hi is None or hi.at <= lo.at:
         return None
     return (hi.at - lo.at).total_seconds() / 60 / BAND_K
 

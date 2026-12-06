@@ -77,3 +77,16 @@ def test_boundary_goal_on_multiple_of_five(t0):
 def test_goal_within_five_k_of_current(t0):
     hist = [curve(1.0, t0 - timedelta(hours=3))]
     assert forecast_ready_at(t0, 74, 80, hist, []) == t0 + timedelta(minutes=3)
+
+
+def test_truncated_curve_is_ignored_among_normal_curves(t0):
+    base = t0 - timedelta(hours=3)
+    hist = [curve(1.0, base), curve(3.0, base, to=40), curve(1.0, base)]
+    assert forecast_ready_at(t0, 47, 80, hist, []) == t0 + timedelta(minutes=30)
+
+
+def test_only_truncated_curve_falls_back_to_linear_or_none(t0):
+    hist = [curve(1.0, t0 - timedelta(hours=3), to=40)]
+    assert forecast_ready_at(t0, 47, 80, hist, []) is None
+    recent = [Point(t0 - timedelta(minutes=m), 60 - m // 2, 80, None) for m in range(10, -1, -1)]
+    assert forecast_ready_at(t0, 60, 80, hist, recent) == t0 + timedelta(minutes=34)
