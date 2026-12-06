@@ -174,3 +174,20 @@ async def test_run_forever_polls_pokes_and_cancels(fake_client, tmp_path, fake_c
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
+
+
+async def test_concurrent_poll_once_calls_do_not_overlap(poller, fake_client):
+    in_flight = 0
+    max_in_flight = 0
+
+    async def slow_get_status():
+        nonlocal in_flight, max_in_flight
+        in_flight += 1
+        max_in_flight = max(max_in_flight, in_flight)
+        await asyncio.sleep(0.01)
+        in_flight -= 1
+        return st("off", 20)
+
+    fake_client.get_status = slow_get_status
+    results = await asyncio.gather(poller.poll_once(), poller.poll_once())
+    assert all(r is not None for r in results) and max_in_flight == 1

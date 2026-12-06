@@ -276,6 +276,10 @@ class Store:
         )
         return _session(r) if r else None
 
+    def session(self, id: int) -> SessionRow | None:
+        r = self._one("SELECT * FROM sessions WHERE id = ?", (id,))
+        return _session(r) if r else None
+
     def list_sessions(self, limit: int = 50) -> list[SessionRow]:
         rows = self._all("SELECT * FROM sessions ORDER BY started_at DESC, id DESC LIMIT ?", (limit,))
         return [_session(r) for r in rows]
@@ -457,6 +461,13 @@ class Store:
     def passkeys_for_device(self, device_id: int) -> list[PasskeyRow]:
         rows = self._all("SELECT * FROM passkeys WHERE device_id = ? ORDER BY id", (device_id,))
         return [_passkey(r) for r in rows]
+
+    def has_passkeys(self) -> bool:
+        r = self._one(
+            "SELECT 1 FROM passkeys p JOIN devices d ON d.id = p.device_id"
+            " WHERE d.revoked = 0 LIMIT 1"
+        )
+        return r is not None
 
     def update_sign_count(self, id: int, n: int) -> None:
         self._write("UPDATE passkeys SET sign_count = ? WHERE id = ?", (n, id))

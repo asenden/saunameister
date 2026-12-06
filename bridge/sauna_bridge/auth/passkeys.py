@@ -22,7 +22,7 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
-from sauna_bridge.auth.start_guard import StartDenied, StartGuard
+from sauna_bridge.auth.start_guard import Challenge, StartDenied, StartGuard
 from sauna_bridge.config import Settings
 from sauna_bridge.store import Store
 
@@ -84,14 +84,14 @@ class PasskeyService:
             verified.sign_count,
         )
 
-    def authentication_options(self, device_id: int) -> tuple[str, str]:
+    def authentication_options(self, device_id: int) -> tuple[Challenge, str]:
         challenge = self._guard.new_challenge(device_id, "start")
         options = generate_authentication_options(
             rp_id=self._rp_id,
             challenge=challenge.nonce,
             user_verification=UserVerificationRequirement.REQUIRED,
         )
-        return challenge.id, options_to_json(options)
+        return challenge, options_to_json(options)
 
     def verify_start(self, device_id: int, challenge_id: str, credential_json: str) -> int:
         # consume first, so a failed assertion still burns the challenge

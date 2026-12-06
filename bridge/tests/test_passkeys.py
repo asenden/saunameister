@@ -65,9 +65,9 @@ def test_register_then_start(passkeys, guard, soft_device):
     opts = json.loads(passkeys.registration_options(1, "Albrecht", c.id, "2468"))
     cred = soft_device.create(to_create_options(opts), "https://sauna.jb23.myds.me")
     pk_id = passkeys.verify_registration(1, opts["challenge_id"], to_json_credential(cred))
-    ch_id, aopts = passkeys.authentication_options(1)
+    ch, aopts = passkeys.authentication_options(1)
     assertion = soft_device.get(to_get_options(json.loads(aopts)), "https://sauna.jb23.myds.me")
-    assert passkeys.verify_start(1, ch_id, to_json_credential(assertion)) == pk_id
+    assert passkeys.verify_start(1, ch.id, to_json_credential(assertion)) == pk_id
 
 
 def test_registration_requires_correct_pin(passkeys, guard):
@@ -77,22 +77,22 @@ def test_registration_requires_correct_pin(passkeys, guard):
 
 
 def test_wrong_origin_rejected(passkeys, guard, registered_soft_device):
-    ch_id, aopts = passkeys.authentication_options(1)
+    ch, aopts = passkeys.authentication_options(1)
     assertion = registered_soft_device.get(
         to_get_options(json.loads(aopts)), "https://evil.example"
     )
     with pytest.raises(PasskeyInvalid):
-        passkeys.verify_start(1, ch_id, to_json_credential(assertion))
+        passkeys.verify_start(1, ch.id, to_json_credential(assertion))
 
 
 def test_assertion_cannot_be_replayed(passkeys, registered_soft_device):
-    ch_id, aopts = passkeys.authentication_options(1)
+    ch, aopts = passkeys.authentication_options(1)
     a = to_json_credential(
         registered_soft_device.get(to_get_options(json.loads(aopts)), "https://sauna.jb23.myds.me")
     )
-    passkeys.verify_start(1, ch_id, a)
+    passkeys.verify_start(1, ch.id, a)
     with pytest.raises(InvalidChallenge):
-        passkeys.verify_start(1, ch_id, a)
+        passkeys.verify_start(1, ch.id, a)
 
 
 def test_aasa(settings):
@@ -158,51 +158,54 @@ def test_registration_needs_register_challenge(passkeys, guard, soft_device):
 
 def test_start_updates_sign_count(passkeys, store, registered_soft_device):
     for expected in (1, 2):
-        ch_id, aopts = passkeys.authentication_options(1)
+        ch, aopts = passkeys.authentication_options(1)
         a = registered_soft_device.get(to_get_options(json.loads(aopts)), ORIGIN)
-        passkeys.verify_start(1, ch_id, to_json_credential(a))
+        passkeys.verify_start(1, ch.id, to_json_credential(a))
         assert store.passkeys_for_device(1)[0].sign_count == expected
 
 
-def test_authentication_options_allow_any_passkey(passkeys):
-    _, aopts = passkeys.authentication_options(1)
+def test_authentication_options_allow_any_passkey(passkeys, store, clock):
+    ch, aopts = passkeys.authentication_options(1)
     opts = json.loads(aopts)
+    assert base64url_to_bytes(opts["challenge"]) == ch.nonce
+    assert ch.expires_at == datetime(2026, 12, 6, 16, 1, 0, tzinfo=UTC)
+    assert store.consume_challenge(ch.id, 1, "start", clock.now()) == ch.nonce
     assert opts["rpId"] == "sauna.jb23.myds.me"
     assert opts["allowCredentials"] == []
     assert opts["userVerification"] == "required"
 
 
 def test_failed_assertion_burns_challenge(passkeys, registered_soft_device):
-    ch_id, aopts = passkeys.authentication_options(1)
+    ch, aopts = passkeys.authentication_options(1)
     bad = registered_soft_device.get(to_get_options(json.loads(aopts)), "https://evil.example")
     with pytest.raises(PasskeyInvalid):
-        passkeys.verify_start(1, ch_id, to_json_credential(bad))
+        passkeys.verify_start(1, ch.id, to_json_credential(bad))
     good = registered_soft_device.get(to_get_options(json.loads(aopts)), ORIGIN)
     with pytest.raises(InvalidChallenge):
-        passkeys.verify_start(1, ch_id, to_json_credential(good))
+        passkeys.verify_start(1, ch.id, to_json_credential(good))
 
 
 def test_unknown_passkey_rejected(passkeys, registered_soft_device):
     stranger = UVSoftWebauthnDevice()
     stranger.cred_init("sauna.jb23.myds.me", b"1")
-    ch_id, aopts = passkeys.authentication_options(1)
+    ch, aopts = passkeys.authentication_options(1)
     a = stranger.get(to_get_options(json.loads(aopts)), ORIGIN)
     with pytest.raises(PasskeyInvalid):
-        passkeys.verify_start(1, ch_id, to_json_credential(a))
+        passkeys.verify_start(1, ch.id, to_json_credential(a))
 
 
 def test_passkey_of_revoked_device_rejected(passkeys, store, registered_soft_device):
     store.revoke_device(1)
-    ch_id, aopts = passkeys.authentication_options(1)
+    ch, aopts = passkeys.authentication_options(1)
     a = registered_soft_device.get(to_get_options(json.loads(aopts)), ORIGIN)
     with pytest.raises(PasskeyInvalid):
-        passkeys.verify_start(1, ch_id, to_json_credential(a))
+        passkeys.verify_start(1, ch.id, to_json_credential(a))
 
 
 def test_malformed_credential_rejected(passkeys):
-    ch_id, _ = passkeys.authentication_options(1)
+    ch, _ = passkeys.authentication_options(1)
     with pytest.raises(PasskeyInvalid):
-        passkeys.verify_start(1, ch_id, "not json")
+        passkeys.verify_start(1, ch.id, "not json")
 
 
 def test_passkey_invalid_is_start_denied():

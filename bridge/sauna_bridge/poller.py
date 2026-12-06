@@ -45,6 +45,8 @@ class Poller:
         self._on_status = on_status
         self._on_bridge_status = on_bridge_status
         self._wake = asyncio.Event()
+        # serializes polls, so the loop and a control command never race on Klafs/tracker
+        self._poll_lock = asyncio.Lock()
         self._backoff_index = -1
         self.latest: SaunaStatus | None = None
         self.latest_at: datetime | None = None
@@ -52,6 +54,10 @@ class Poller:
         self.bridge_status: BridgeStatus = "ok"
 
     async def poll_once(self, started_by: int | None = None) -> SaunaStatus | None:
+        async with self._poll_lock:
+            return await self._poll_locked(started_by)
+
+    async def _poll_locked(self, started_by: int | None) -> SaunaStatus | None:
         try:
             status = await self._client.get_status()
         except KlafsAuthError as e:

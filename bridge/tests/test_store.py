@@ -149,6 +149,22 @@ def test_passkey_of_revoked_device_hidden(store, t0):
     assert store.passkey_by_credential_id(b"cid") is None
 
 
+def test_has_passkeys_ignores_revoked_devices(store, t0):
+    assert store.has_passkeys() is False
+    d = store.create_device("a", "p", "h", t0)
+    store.add_passkey(d, b"cid", b"pub", 0)
+    assert store.has_passkeys() is True
+    store.revoke_device(d)
+    assert store.has_passkeys() is False
+
+
+def test_session_by_id(store, t0):
+    sid = store.open_session(t0, Mode.SAUNA, 80, started_by=2)
+    row = store.session(sid)
+    assert (row.id, row.mode, row.target, row.started_by) == (sid, Mode.SAUNA, 80, 2)
+    assert store.session(sid + 1) is None
+
+
 def test_events(store, t0):
     assert store.last_event() is None
     store.log_event(t0, None, "start", "sauna 80")
