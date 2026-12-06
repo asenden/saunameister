@@ -227,3 +227,51 @@ private func waitUntil(_ condition: @Sendable () -> Bool) async {
     #expect(m.status == off)
     #expect(rig.snapshots.load()?.savedAt == Date(timeIntervalSince1970: 7))   // not re-snapshotted
 }
+
+@MainActor @Test func acceptTakesStatusFromStartOrProgram() async throws {
+    let api = FakeBridge(status: try saunaStatus())
+    let rig = Rig(api); let m = rig.model
+    await m.refresh()
+    api.failNext("status", .unreachable("down"))
+    await m.refresh()
+    m.setTarget(90)
+    #expect(m.isStale && m.error != nil && m.pendingTarget == 90)
+    let started = try statusFixture("status_heating")
+    m.accept(started)
+    #expect(m.status == started)
+    #expect(!m.isStale)
+    #expect(m.error == nil)
+    #expect(m.pendingTarget == nil)
+    #expect(rig.snapshots.load() == Snapshot(status: started, savedAt: Date(timeIntervalSince1970: 1_000)))
+    await m.waitForTargetSettled()
+    #expect(!api.calls.contains { $0.hasPrefix("setTemperature") })   // the accepted status wins
+}
+
+@MainActor @Test func acceptDiscardsPollThatBeganEarlier() async throws {
+    let api = FakeBridge(status: try saunaStatus())
+    let rig = Rig(api); let m = rig.model
+    api.hang("status")
+    let model = m
+    let poll = Task { @MainActor in await model.refresh() }
+    await waitUntil { api.calls == ["status"] }   // poll in flight, will answer "off"
+    let started = try statusFixture("status_heating")
+    m.accept(started)
+    api.hang("status", false)
+    await poll.value
+    #expect(m.status == started)
+}
+
+@MainActor @Test func initShowsSavedSnapshotAsStaleUntilFirstRefresh() async throws {
+    let saved = try statusFixture("status_heating")
+    let snapshots = InMemorySnapshotStore(Snapshot(status: saved, savedAt: Date(timeIntervalSince1970: 5)))
+    let api = FakeBridge(status: try saunaStatus())
+    let m = SaunaModel(api: api, credentials: InMemoryCredentialStore(creds), snapshots: snapshots,
+                       clock: { Date(timeIntervalSince1970: 1_000) }, sleep: { _ in })
+    #expect(m.status == saved)
+    #expect(m.isStale)
+    #expect(m.error == nil)
+    #expect(api.calls.isEmpty)
+    await m.refresh()
+    #expect(m.status == api.status)
+    #expect(!m.isStale)
+}

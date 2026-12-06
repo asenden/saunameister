@@ -34,6 +34,11 @@ public final class SaunaModel {
         self.snapshots = snapshots
         self.clock = clock
         self.sleep = sleep
+        // Show the last known status right away; it counts as stale until the first successful refresh.
+        if let saved = snapshots.load() {
+            status = saved.status
+            isStale = true
+        }
     }
 
     // MARK: reading
@@ -126,6 +131,14 @@ public final class SaunaModel {
         } catch {
             handle(error)
         }
+    }
+
+    /// Takes a status the bridge answered outside this model (guarded start, program selection)
+    /// as the new truth: drops a pending target and any poll that began earlier.
+    public func accept(_ new: StatusDTO) {
+        cancelPendingTarget()
+        generation += 1
+        apply(new)
     }
 
     /// Test hook: waits for the debounced target request (if any) to finish.
