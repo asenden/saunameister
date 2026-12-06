@@ -1,0 +1,67 @@
+name: Sauna
+options:
+  bundleIdPrefix: de.jb23
+  deploymentTarget:
+    iOS: "26.0"
+  developmentLanguage: de
+  knownRegions: [de]
+settings:
+  base:
+    SWIFT_VERSION: "6"
+    SWIFT_STRICT_CONCURRENCY: complete
+    DEVELOPMENT_TEAM: QTL44NY26P
+    CODE_SIGN_STYLE: Automatic
+packages:
+  SaunaKit:
+    path: SaunaKit
+targets:
+  Sauna:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - Sauna
+      - path: Shared
+        optional: true
+    dependencies:
+      - package: SaunaKit
+      - target: SaunaWidgets
+        embed: true
+    info:
+      path: Config/Sauna-Info.plist
+    entitlements:
+      path: Config/Sauna.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.jb23.sauna
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Config/Sauna-Info.plist
+  SaunaWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - SaunaWidgets
+      - path: Shared
+        optional: true
+    dependencies:
+      - package: SaunaKit
+    info:
+      path: Config/SaunaWidgets-Info.plist
+    entitlements:
+      path: Config/SaunaWidgets.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.jb23.sauna.widgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Config/SaunaWidgets-Info.plist
+schemes:
+  Sauna:
+    build:
+      targets:
+        Sauna: all
+    run:
+      config: Debug

@@ -6,3 +6,8 @@ bridge/secrets/
 __pycache__/
 .venv/
 .DS_Store
+
+app/Sauna.xcodeproj/
+app/SaunaKit/.build/
+xcuserdata/
+DerivedData/
