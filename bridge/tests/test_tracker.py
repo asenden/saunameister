@@ -82,7 +82,7 @@ def test_measurements_carry_session_id(tracker):
 
 def test_gap_then_single_reading_no_not_rising(tracker, clock):
     tracker.ingest(st("heating", 40))
-    for _ in range(28):
+    for _ in range(32):
         clock.advance(30)
         tracker.ingest(st("offline", None))
     clock.advance(30)
