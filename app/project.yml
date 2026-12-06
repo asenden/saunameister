@@ -29,8 +29,24 @@ targets:
         embed: true
     info:
       path: Config/Sauna-Info.plist
+      properties:
+        CFBundleDisplayName: Sauna
+        CFBundleDevelopmentRegion: de
+        CFBundleURLTypes:
+          - CFBundleURLName: de.jb23.sauna
+            CFBundleURLSchemes: [saunabridge]
+        UIBackgroundModes: [remote-notification]
+        NSSupportsLiveActivities: true
+        NSCameraUsageDescription: "Zum Scannen des Kopplungs-QR-Codes."
+        NSFaceIDUsageDescription: "Zum Starten der Sauna mit Face ID."
+        UILaunchScreen: {}
     entitlements:
       path: Config/Sauna.entitlements
+      properties:
+        aps-environment: development
+        com.apple.developer.associated-domains: ["webcredentials:sauna.jb23.myds.me"]
+        com.apple.security.application-groups: ["group.de.jb23.sauna"]
+        keychain-access-groups: ["$(AppIdentifierPrefix)de.jb23.sauna.shared"]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: de.jb23.sauna
@@ -49,8 +65,16 @@ targets:
       - package: SaunaKit
     info:
       path: Config/SaunaWidgets-Info.plist
+      properties:
+        CFBundleDisplayName: Sauna
+        CFBundleDevelopmentRegion: de
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
       path: Config/SaunaWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: ["group.de.jb23.sauna"]
+        keychain-access-groups: ["$(AppIdentifierPrefix)de.jb23.sauna.shared"]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: de.jb23.sauna.widgets
