@@ -56,3 +56,24 @@ def test_no_forecast_when_flat(t0):
 def test_none_when_already_ready_or_unknown(t0):
     assert forecast_ready_at(t0, 78, 80, [], []) is None
     assert forecast_ready_at(t0, None, 80, [], []) is None
+
+
+def test_curves_starting_mid_band_do_not_distort_median(t0):
+    base = t0 - timedelta(hours=3)
+    hist = [curve(2.0, base), curve(2.0, base, frm=33), curve(2.0, base, frm=55)]
+    assert forecast_ready_at(t0, 27, 80, hist, []) == t0 + timedelta(minutes=100)
+
+
+def test_boundary_current_on_multiple_of_five(t0):
+    hist = [curve(1.0, t0 - timedelta(hours=3))]
+    assert forecast_ready_at(t0, 45, 80, hist, []) == t0 + timedelta(minutes=32)
+
+
+def test_boundary_goal_on_multiple_of_five(t0):
+    hist = [curve(1.0, t0 - timedelta(hours=3), to=90)]
+    assert forecast_ready_at(t0, 47, 83, hist, []) == t0 + timedelta(minutes=33)
+
+
+def test_goal_within_five_k_of_current(t0):
+    hist = [curve(1.0, t0 - timedelta(hours=3))]
+    assert forecast_ready_at(t0, 74, 80, hist, []) == t0 + timedelta(minutes=3)
