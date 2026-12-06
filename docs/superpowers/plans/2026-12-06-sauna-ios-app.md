@@ -91,11 +91,11 @@ app/
 ### Task 1: Project framework
 
 **Files:**
-- Create: `app/project.yml`, `app/Config/Sauna-Info.plist`, `app/Config/Sauna.entitlements`, `app/Config/SaunaWidgets-Info.plist`, `app/Config/SaunaWidgets.entitlements`, `app/SaunaKit/Package.swift`, `app/SaunaKit/Sources/SaunaKit/SaunaKit.swift`, `app/SaunaKit/Tests/SaunaKitTests/SmokeTests.swift`, `app/Sauna/SaunaApp.swift`, `app/SaunaWidgets/SaunaWidgetsBundle.swift`
+- Create: `app/project.yml`, `app/Config/Sauna-Info.plist`, `app/Config/Sauna.entitlements`, `app/Config/SaunaWidgets-Info.plist`, `app/Config/SaunaWidgets.entitlements`, `app/SaunaKit/Package.swift`, `app/SaunaKit/Sources/SaunaKit/SaunaConfig.swift`, `app/SaunaKit/Tests/SaunaKitTests/SmokeTests.swift`, `app/Sauna/SaunaApp.swift`, `app/SaunaWidgets/SaunaWidgetsBundle.swift`
 - Modify: `.gitignore` (add `app/Sauna.xcodeproj/`, `app/SaunaKit/.build/`, `xcuserdata/`, `DerivedData/`)
 
 **Interfaces:**
-- Produces: `public enum SaunaKit { public static let apiBase: URL /* https://sauna.jb23.myds.me/api/v1 */; public static let relyingParty = "sauna.jb23.myds.me"; public static let appGroup = "group.de.jb23.sauna"; public static let keychainGroupSuffix = "de.jb23.sauna.shared" }`
+- Produces: `public enum SaunaConfig { public static let apiBase: URL /* https://sauna.jb23.myds.me/api/v1 */; public static let relyingParty = "sauna.jb23.myds.me"; public static let appGroup = "group.de.jb23.sauna"; public static let keychainGroupSuffix = "de.jb23.sauna.shared" }`
 
 **project.yml content:**
 - Two targets: `Sauna` (application, iOS 26.0, iPhone + iPad, `TARGETED_DEVICE_FAMILY = 1,2`) and `SaunaWidgets` (app-extension, embedded in `Sauna`).
@@ -123,12 +123,12 @@ The widget entitlements contain the App Group and the Keychain group only.
 import Testing
 @testable import SaunaKit
 @Test func constantsMatchBridge() {
-    #expect(SaunaKit.apiBase.absoluteString == "https://sauna.jb23.myds.me/api/v1")
-    #expect(SaunaKit.relyingParty == "sauna.jb23.myds.me")
+    #expect(SaunaConfig.apiBase.absoluteString == "https://sauna.jb23.myds.me/api/v1")
+    #expect(SaunaConfig.relyingParty == "sauna.jb23.myds.me")
 }
 ```
 - [ ] **Step 2:** Run `KIT`. Expected: FAIL (package or constants missing).
-- [ ] **Step 3:** Create `Package.swift` (platforms `.iOS(.v26)`, `.macOS(.v26)`, swift-tools 6.2), `SaunaKit.swift`, `project.yml`, the plists and entitlements, a minimal `SaunaApp` (TabView with the four tabs as placeholders, already glass via iOS 26), and a minimal `SaunaWidgetsBundle` (empty widget so the target builds).
+- [ ] **Step 3:** Create `Package.swift` (platforms `.iOS(.v26)`, `.macOS(.v26)`, swift-tools 6.2), `SaunaConfig.swift`, `project.yml`, the plists and entitlements, a minimal `SaunaApp` (TabView with the four tabs as placeholders, already glass via iOS 26), and a minimal `SaunaWidgetsBundle` (empty widget so the target builds).
 - [ ] **Step 4:** Run `KIT` → PASS. Run `BUILD` → `** BUILD SUCCEEDED **`.
 - [ ] **Step 5:** `git add app .gitignore && git commit -m "feat(app): XcodeGen project, SaunaKit package, entitlements"`
 
@@ -208,7 +208,7 @@ import Testing
 - Produces:
   - `public protocol HTTPTransport: Sendable { func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) }` and `URLSessionTransport` (timeout 15 s).
   - `public enum ClientError: Error, Equatable { case unauthorized, bridge(BridgeError), unreachable(String), decoding }`
-  - `public actor BridgeClient`, created with `init(baseURL: URL = SaunaKit.apiBase, token: @Sendable () -> String?, transport: HTTPTransport = URLSessionTransport())`. Methods:
+  - `public actor BridgeClient`, created with `init(baseURL: URL = SaunaConfig.apiBase, token: @Sendable () -> String?, transport: HTTPTransport = URLSessionTransport())`. Methods:
     - `status() -> StatusDTO`
     - `setMode(Mode)`, `setTemperature(Int)`, `setHumidity(Int)`, `setIRLevel(Int)`, `setBathingTime(set: Bool, hours: Int, minutes: Int)`, `setLight(_ which: LightKind, on: Bool, brightness: Int)`, `stop()` → each returns `StatusDTO`
     - `startChallenge() -> StartChallenge {challengeID, expiresAt, passkeyOptions: String?}`
@@ -471,7 +471,7 @@ Get `passkey_options.json` once from the bridge: `cd bridge && uv run python -c 
 **Interfaces:**
 - Consumes: all models from Tasks 6–8; `PasskeyAuthorizing` from Task 7.
 - Produces:
-  - `PlatformPasskeys: PasskeyAuthorizing`, using `ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: SaunaKit.relyingParty)`, `ASAuthorizationController` and a presentation anchor from the key window. It maps `ASAuthorizationError.canceled` → `.cancelled` and the other errors → `.unavailable`.
+  - `PlatformPasskeys: PasskeyAuthorizing`, using `ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: SaunaConfig.relyingParty)`, `ASAuthorizationController` and a presentation anchor from the key window. It maps `ASAuthorizationError.canceled` → `.cancelled` and the other errors → `.unavailable`.
   - Deep links: `saunabridge://pair?...` opens `PairingScreen` pre-filled; `saunabridge://start` (from the widget) opens the Sauna tab with the start sheet open.
 
 **UI decisions (spec §6, mock-ups approved):**
