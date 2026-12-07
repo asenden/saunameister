@@ -2,9 +2,11 @@ import Foundation
 
 /// Uploads the APNs device token and the two ActivityKit tokens to `PUT /devices/me/push`.
 ///
-/// Each token goes out alone, as lowercase hex. A token equal to the last one the bridge
-/// *accepted* for its kind is not sent again; a failed send (including `.unauthorized`, which
-/// the screens handle by returning to pairing) is not remembered, so the next delivery retries.
+/// Each token goes out alone, as lowercase hex. Sends of one kind run one after another, in call
+/// order, so the bridge (one slot per kind) always ends with the newest token. A token replaced by
+/// a newer one before its turn is not sent at all. A token equal to the last one the bridge
+/// *accepted* for its kind is not sent again; a failed send (including `.unauthorized`, which the
+/// screens handle by returning to pairing) is not remembered, so the next delivery retries.
 /// One instance per paired device: a new pairing starts with a new instance.
 public actor PushTokenSync {
     private enum Kind: Hashable {
@@ -12,7 +14,12 @@ public actor PushTokenSync {
     }
 
     private let api: any BridgeAPI
+    /// Newest token handed in per kind (sent, in flight or waiting).
+    private var newest: [Kind: String] = [:]
+    /// Last token the bridge accepted per kind.
     private var accepted: [Kind: String] = [:]
+    /// Last queued send per kind; the next one waits for it.
+    private var queue: [Kind: Task<Void, Never>] = [:]
 
     public init(api: any BridgeAPI) {
         self.api = api
@@ -24,7 +31,19 @@ public actor PushTokenSync {
 
     private func upload(_ kind: Kind, _ data: Data) async {
         let hex = data.map { String(format: "%02x", $0) }.joined()
-        guard accepted[kind] != hex else { return }
+        newest[kind] = hex
+        let previous = queue[kind]
+        let send = Task {
+            await previous?.value
+            await self.send(kind, hex)
+        }
+        queue[kind] = send
+        await send.value
+    }
+
+    private func send(_ kind: Kind, _ hex: String) async {
+        // Replaced while waiting (the newer one follows), or already at the bridge.
+        guard newest[kind] == hex, accepted[kind] != hex else { return }
         do {
             try await api.updatePush(
                 apnsToken: kind == .apns ? hex : nil,

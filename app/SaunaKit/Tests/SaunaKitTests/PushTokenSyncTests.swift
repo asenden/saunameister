@@ -29,4 +29,39 @@ import Testing
         await s.pushToStartToken(Data([0xEE]))   // now it was accepted: not resent
         #expect(api.pushUpdates == [.init(pushToStartToken: "ee"), .init(pushToStartToken: "ee")])
     }
+
+    @Test func newerTokenWinsOverAnOlderSendStillInFlight() async throws {
+        let api = FakeBridge(); let s = PushTokenSync(api: api)
+        api.hang("updatePush")
+        let first = Task { await s.activityToken(Data([0xAA])) }
+        // wait until token A has reached the bridge and hangs there
+        while api.pushUpdates.isEmpty { try await Task.sleep(for: .milliseconds(1)) }
+        let second = Task { await s.activityToken(Data([0xBB])) }
+        let duplicate = Task { await s.activityToken(Data([0xBB])) }   // concurrent identical token
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(api.pushUpdates == [.init(activityToken: "aa")])   // B waits for A: the bridge sees them in order
+        api.hang("updatePush", false)
+        await first.value; await second.value; await duplicate.value
+        #expect(api.pushUpdates == [.init(activityToken: "aa"), .init(activityToken: "bb")])
+        // B is the accepted token, A is not
+        await s.activityToken(Data([0xBB]))
+        #expect(api.pushUpdates.count == 2)
+        await s.activityToken(Data([0xAA]))
+        #expect(api.pushUpdates == [.init(activityToken: "aa"), .init(activityToken: "bb"), .init(activityToken: "aa")])
+    }
+
+    @Test func supersededQueuedTokenIsNotSent() async throws {
+        let api = FakeBridge(); let s = PushTokenSync(api: api)
+        api.hang("updatePush")
+        let first = Task { await s.pushToStartToken(Data([0x01])) }
+        while api.pushUpdates.isEmpty { try await Task.sleep(for: .milliseconds(1)) }
+        let second = Task { await s.pushToStartToken(Data([0x02])) }
+        try await Task.sleep(for: .milliseconds(10))
+        let third = Task { await s.pushToStartToken(Data([0x03])) }
+        try await Task.sleep(for: .milliseconds(10))
+        api.hang("updatePush", false)
+        await first.value; await second.value; await third.value
+        // 02 was replaced by 03 before its turn came: only the newest goes out after 01
+        #expect(api.pushUpdates == [.init(pushToStartToken: "01"), .init(pushToStartToken: "03")])
+    }
 }

@@ -33,12 +33,19 @@ final class ActivityTokenObserver {
         observed = []
     }
 
+    /// The bridge keeps one activity token per device. An ended activity stays listed until it is
+    /// dismissed (up to 5 min); its token must never replace the running activity's token.
     private func observe(_ activity: Activity<SaunaActivityAttributes>, _ sync: PushTokenSync) {
-        guard observed.insert(activity.id).inserted else { return }
+        guard Self.isRunning(activity), observed.insert(activity.id).inserted else { return }
         tasks.append(Task {
             for await token in activity.pushTokenUpdates {
+                guard Self.isRunning(activity) else { break }
                 await sync.activityToken(token)
             }
         })
+    }
+
+    private static func isRunning(_ activity: Activity<SaunaActivityAttributes>) -> Bool {
+        [.active, .stale].contains(activity.activityState)
     }
 }
