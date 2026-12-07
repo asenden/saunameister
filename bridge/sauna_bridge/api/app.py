@@ -267,7 +267,12 @@ def create_app(c: Container, *, run_background: bool = True) -> FastAPI:
     @api.post("/control/light")
     async def control_light(body: s.LightIn, device: Device) -> dict:
         _check_range(body.brightness, LEVEL_RANGE, "Helligkeit")
-        await c.client.set_light(body.light, body.on, body.brightness)
+        latest = await latest_status()
+        current = latest.light if body.light == "main" else latest.sunset
+        if body.on != current.on:
+            await c.client.switch_light(body.light, body.on)
+        if body.brightness != current.brightness:
+            await c.client.set_light_brightness(body.light, body.on, body.brightness)
         detail = f"{body.light} {'an' if body.on else 'aus'} {body.brightness}"
         return await after_command(device, "light", detail)
 

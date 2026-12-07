@@ -17,6 +17,8 @@ _GUID = re.compile(r"[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}")
 _LOCKED_MARKERS = ("sicherheitskontrolle", "security check")
 
 
+_LIGHT_IDS = {"main": 1, "sunset": 3}
+
 class KlafsError(Exception):
     pass
 
@@ -243,11 +245,22 @@ class KlafsClient:
             "SetBathingTime", {"bathing_time_set": enabled, "hours": hours, "minutes": minutes}
         )
 
-    async def set_light(self, which: Literal["main", "sunset"], on: bool, brightness: int) -> None:
+    # Lights follow the Klafs web app: on/off and brightness are separate commands. A switch
+    # sends brightness 0 ("unchanged"); a brightness change sends switch_on_off False.
+    async def switch_light(self, which: Literal["main", "sunset"], on: bool) -> None:
         await self._command(
             "LightChange",
-            {"light_id": 1 if which == "main" else 3, "on_off": on, "brightness": brightness,
-             "color": 0, "switch_on_off": True},
+            {"light_id": _LIGHT_IDS[which], "on_off": on, "brightness": 0, "color": 0,
+             "switch_on_off": True},
+        )
+
+    async def set_light_brightness(
+        self, which: Literal["main", "sunset"], on: bool, brightness: int
+    ) -> None:
+        await self._command(
+            "LightChange",
+            {"light_id": _LIGHT_IDS[which], "on_off": on, "brightness": brightness, "color": 0,
+             "switch_on_off": False},
         )
 
     async def select_program(self, p: Program) -> None:

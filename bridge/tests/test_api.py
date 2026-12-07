@@ -101,10 +101,17 @@ class FakeKlafsClient:
             self.status, bathing_time_set=enabled, bathing_hours=hours, bathing_minutes=minutes
         )
 
-    async def set_light(self, which, on, brightness):
-        self._record("set_light", which, on, brightness)
+    async def switch_light(self, which, on):
+        self._record("switch_light", which, on)
         field = "light" if which == "main" else "sunset"
-        self.status = dataclasses.replace(self.status, **{field: Light(on, brightness)})
+        current = getattr(self.status, field)
+        self.status = dataclasses.replace(self.status, **{field: Light(on, current.brightness)})
+
+    async def set_light_brightness(self, which, on, brightness):
+        self._record("set_light_brightness", which, on, brightness)
+        field = "light" if which == "main" else "sunset"
+        current = getattr(self.status, field)
+        self.status = dataclasses.replace(self.status, **{field: Light(current.on, brightness)})
 
     async def select_program(self, p):
         self._record("select_program", p.id)
@@ -404,17 +411,33 @@ async def test_control_command_refreshes_status(api, auth_headers, fake_client, 
             {"set": True, "hours": 1, "minutes": 30},
             ("set_bathing_time", True, 1, 30),
         ),
-        (
-            "light",
-            {"light": "sunset", "on": True, "brightness": 5},
-            ("set_light", "sunset", True, 5),
-        ),
     ],
 )
 async def test_control_commands(api, auth_headers, fake_client, container, me, path, body, call):
     r = await api.post(f"/api/v1/control/{path}", json=body, headers=auth_headers)
     assert r.status_code == 200 and call in fake_client.calls
     assert container.store.last_event().device_id == me[0]
+
+
+async def test_light_toggle_sends_only_the_switch(api, auth_headers, fake_client):
+    was = fake_client.status.sunset
+    body = {"light": "sunset", "on": not was.on, "brightness": was.brightness}
+    r = await api.post("/api/v1/control/light", json=body, headers=auth_headers)
+    assert r.status_code == 200
+    assert ("switch_light", "sunset", not was.on) in fake_client.calls
+    assert not [c for c in fake_client.calls if c[0] == "set_light_brightness"]
+    assert r.json()["sunset"] == {"on": not was.on, "brightness": was.brightness}
+
+
+async def test_light_brightness_sends_only_the_brightness(api, auth_headers, fake_client):
+    was = fake_client.status.light
+    new = 7 if was.brightness != 7 else 6
+    body = {"light": "main", "on": was.on, "brightness": new}
+    r = await api.post("/api/v1/control/light", json=body, headers=auth_headers)
+    assert r.status_code == 200
+    assert ("set_light_brightness", "main", was.on, new) in fake_client.calls
+    assert not [c for c in fake_client.calls if c[0] == "switch_light"]
+    assert r.json()["light"] == {"on": was.on, "brightness": new}
 
 
 async def test_control_results_visible_in_dto(api, auth_headers):

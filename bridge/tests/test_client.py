@@ -87,9 +87,14 @@ async def test_concurrent_requests_login_once(client, mock_klafs, fixtures_dir):
             {"bathing_time_set": True, "hours": 1, "minutes": 30},
         ),
         (
-            lambda c: c.set_light("sunset", True, 4),
+            lambda c: c.switch_light("sunset", True),
             "LightChange",
-            {"light_id": 3, "on_off": True, "brightness": 4, "color": 0, "switch_on_off": True},
+            {"light_id": 3, "on_off": True, "brightness": 0, "color": 0, "switch_on_off": True},
+        ),
+        (
+            lambda c: c.set_light_brightness("main", True, 4),
+            "LightChange",
+            {"light_id": 1, "on_off": True, "brightness": 4, "color": 0, "switch_on_off": False},
         ),
         (
             lambda c: c.rename_program("abc", "Neu"),
