@@ -6,6 +6,8 @@ struct SaunaScreen: View {
     let session: AppSession
     @Binding var startRequest: StartRequest?
     @Environment(\.scenePhase) private var scenePhase
+    /// Larger text (Dynamic Type) makes everything around the ring taller.
+    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
 
     private var model: SaunaModel { session.sauna }
     private var theme: ModeTheme { ModeTheme(model.status?.mode) }
@@ -28,7 +30,7 @@ struct SaunaScreen: View {
                     if geometry.size.width > 700 {
                         HStack(alignment: .top, spacing: 40) {
                             VStack(spacing: 24) {
-                                header(presenter)
+                                header(presenter, showsTitle: true)
                                 ring(presenter)
                             }
                             .frame(maxWidth: .infinity)
@@ -42,12 +44,10 @@ struct SaunaScreen: View {
                         }
                         .padding(32)
                     } else {
-                        VStack(spacing: 20) {
-                            header(presenter)
+                        VStack(spacing: 16) {
+                            header(presenter, showsTitle: false)
                             ModeBar(model: model)
-                            // Short screens (iPhone Duo, landscape) shrink the ring instead of
-                            // pushing the controls out of view.
-                            ring(presenter, maxSide: min(360, geometry.size.height * 0.4))
+                            ring(presenter, maxSide: phoneRingSide(height: geometry.size.height))
                             controls
                         }
                         .padding(.horizontal, 20)
@@ -78,25 +78,37 @@ struct SaunaScreen: View {
 
     // MARK: parts
 
-    private func header(_ presenter: StatusPresenter?) -> some View {
+    /// Phone: everything above the floating start/stop button has to fit without scrolling, so the
+    /// ring gets what the other parts leave over (iPhone Duo and SE are much shorter than a Pro Max).
+    private func phoneRingSide(height: CGFloat) -> CGFloat {
+        let hasLevels = model.status.map { $0.mode != .sauna } ?? false
+        // status row, mode bar, tiles, floating button, gaps and padding
+        let others: CGFloat = (36 + 50 + 110 + 80 + (hasLevels ? 96 : 0)) * textScale + 3 * 16 + 24
+        return min(360, max(200, height - others))
+    }
+
+    private func header(_ presenter: StatusPresenter?, showsTitle: Bool) -> some View {
         VStack(spacing: 10) {
-            Text(model.status?.mode.displayName ?? "Sauna")
-                .font(.system(size: 40, weight: .bold, design: .rounded))
-                .contentTransition(.opacity)
+            if showsTitle {
+                // on phones the mode bar right below already names the mode
+                Text(model.status?.mode.displayName ?? "Sauna")
+                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .contentTransition(.opacity)
+            }
             HStack(spacing: 8) {
                 Text(presenter?.chip ?? "Verbinde …")
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 7)
                     .glassEffect(.regular.tint(theme.accent.opacity(0.25)), in: .capsule)
+                if let stale = presenter?.staleLine {
+                    Text(stale)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 if model.isStale && model.error == nil {
                     ProgressView().controlSize(.small)
                 }
-            }
-            if let stale = presenter?.staleLine {
-                Text(stale)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
             ForEach(banners(presenter), id: \.self) { text in
                 Label(text, systemImage: "exclamationmark.triangle.fill")

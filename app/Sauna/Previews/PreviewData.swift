@@ -76,8 +76,8 @@ enum PreviewData {
     }
 
     @MainActor
-    static func environment(paired: Bool) -> AppEnvironment {
-        let status = status(.heating)
+    static func environment(paired: Bool, scenario: Scenario = .heating) -> AppEnvironment {
+        let status = status(scenario)
         return AppEnvironment(
             credentials: InMemoryCredentialStore(paired ? credentials : nil),
             snapshots: InMemorySnapshotStore(Snapshot(status: status, savedAt: .now)),

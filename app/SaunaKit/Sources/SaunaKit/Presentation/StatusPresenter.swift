@@ -45,8 +45,11 @@ public struct StatusPresenter: Sendable {
         }
     }
 
+    /// While off the bridge reads Klafs only every 150 s, so "Stand …" appears only after two missed
+    /// reads; while active (reads every 30 s) after two minutes.
     public var staleLine: String? {
-        guard let updatedAt = status.updatedAt, now.timeIntervalSince(updatedAt) > 120 else { return nil }
+        let limit: TimeInterval = status.state == .off ? 330 : 120
+        guard let updatedAt = status.updatedAt, now.timeIntervalSince(updatedAt) > limit else { return nil }
         return "Stand " + Formatters.clock(updatedAt, timeZone: timeZone)
     }
 

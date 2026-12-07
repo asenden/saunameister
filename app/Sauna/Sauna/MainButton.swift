@@ -23,9 +23,14 @@ struct MainButton: View {
             GlassEffectContainer(spacing: 10) {
                 HStack(spacing: 10) {
                     Button(action: onStart) {
-                        Label("Starten · Face ID", systemImage: "faceid")
-                            .font(.title3.weight(.semibold))
-                            .frame(maxWidth: .infinity, minHeight: 34)
+                        // narrow screens (iPhone Duo, SE) drop "· Face ID" instead of wrapping
+                        ViewThatFits(in: .horizontal) {
+                            Label("Starten · Face ID", systemImage: "faceid")
+                            Label("Starten", systemImage: "faceid")
+                        }
+                        .lineLimit(1)
+                        .font(.title3.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 34)
                     }
                     .buttonStyle(.glassProminent)
                     .tint(accent)

@@ -78,6 +78,13 @@ import Testing
         #expect(presenter(s).staleLine == nil)
     }
 
+    @Test func offStatusIsStaleOnlyAfterTwoMissedReads() throws {
+        var s = try statusFixture("status_off")
+        s.updatedAt = berlinDate(17, 52)
+        #expect(presenter(s, now: berlinDate(17, 56)).staleLine == nil)
+        #expect(presenter(s, now: berlinDate(17, 58)).staleLine == "Stand 17:52")
+    }
+
     @Test func bridgeStatusBanner() throws {
         var s = try statusFixture()
         let expected: [(String, String?)] = [
