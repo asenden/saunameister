@@ -9,14 +9,16 @@ struct StopSaunaIntent: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult {
         guard let client = BridgeSession.pairedClient() else { throw StopSaunaError.notPaired }
-        let status: StatusDTO
+        let status: StatusDTO?
         do {
-            status = try await client.stop()
+            // An unreadable answer to a stop that went through is still a stop (nil): no error shown.
+            status = try await client.stopIgnoringUnreadableReply()
         } catch {
             throw StopSaunaError(error)
         }
-        // The bridge ends the Live Activity by push; the widgets show "Aus" right away.
-        AppGroupSnapshotStore().save(status, at: .now)
+        // The bridge ends the Live Activity by push; the widgets show "Aus" right away
+        // (without a readable answer they fetch the status themselves).
+        if let status { AppGroupSnapshotStore().save(status, at: .now) }
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }

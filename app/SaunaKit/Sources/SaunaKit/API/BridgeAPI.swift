@@ -39,3 +39,15 @@ public extension BridgeAPI {
 }
 
 extension BridgeClient: BridgeAPI {}
+
+public extension BridgeAPI {
+    /// Stop for callers without a model (the Live Activity's stop intent). The bridge has stopped when it
+    /// answers 2xx, even if the answer cannot be read: that is success (nil), like `SaunaModel.stop()`.
+    func stopIgnoringUnreadableReply() async throws -> StatusDTO? {
+        do {
+            return try await stop()
+        } catch ClientError.decoding {
+            return nil
+        }
+    }
+}
