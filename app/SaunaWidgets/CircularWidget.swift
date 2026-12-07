@@ -7,14 +7,15 @@ struct CircularWidgetView: View {
 
     var body: some View {
         let state = entry.state
+        let isStale = state.staleLine != nil
         Group {
             switch state.base {
             case let .running(_, _, _, fraction, _, _):
-                Gauge(value: fraction) { Image(systemName: "flame") } currentValueLabel: {
+                Gauge(value: fraction) { symbol(stale: isStale) } currentValueLabel: {
                     Text(state.tempText)
                 }
             case .off:
-                Gauge(value: 0) { Image(systemName: "flame") } currentValueLabel: {
+                Gauge(value: 0) { symbol(stale: isStale) } currentValueLabel: {
                     Text(state.tempText)
                 }
             default:
@@ -22,7 +23,14 @@ struct CircularWidgetView: View {
             }
         }
         .gaugeStyle(.accessoryCircular)
+        // Old values: dimmed, clock instead of flame, and the age for VoiceOver.
+        .opacity(isStale ? 0.5 : 1)
+        .accessibilityValue(state.staleLine ?? "")
         .containerBackground(for: .widget) { Color.clear }
+    }
+
+    private func symbol(stale: Bool) -> Image {
+        Image(systemName: stale ? "clock.badge.exclamationmark" : "flame")
     }
 }
 

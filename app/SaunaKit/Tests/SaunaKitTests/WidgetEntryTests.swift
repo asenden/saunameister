@@ -51,6 +51,27 @@ import Testing
         #expect(entry.staleLine == nil)
     }
 
+    @Test func freshSaveOfOldBridgeDataIsStale() throws {
+        // The bridge keeps serving its last status while Klafs is unreachable: savedAt is fresh, updated_at is not.
+        var s = try statusFixture()
+        s.updatedAt = now.addingTimeInterval(-11 * 60)
+        let entry = WidgetEntryState.make(status: s, savedAt: now, hasToken: true, now: now)
+        guard case let .stale(base, asOf) = entry else { Issue.record("expected stale, got \(entry)"); return }
+        #expect(asOf == s.updatedAt)
+        if case .running = base {} else { Issue.record("base should be running") }
+        #expect(entry.staleLine == "Stand 17:47")
+    }
+
+    @Test(arguments: ["klafs_unreachable", "klafs_login_failed", "klafs_account_locked"])
+    func bridgeTroubleIsStaleEvenWhenRecent(_ bridgeStatus: String) throws {
+        var s = try statusFixture()
+        s.bridgeStatus = bridgeStatus
+        let entry = WidgetEntryState.make(status: s, savedAt: now, hasToken: true, now: now)
+        guard case let .stale(_, asOf) = entry else { Issue.record("expected stale, got \(entry)"); return }
+        #expect(asOf == s.updatedAt)   // 17:56:10 is older than savedAt
+        #expect(entry.staleLine == "Stand 17:56")
+    }
+
     @Test func scheduledCountsAsOff() throws {
         var s = try statusFixture()
         s.state = .scheduled; s.scheduledStart = "18:30"

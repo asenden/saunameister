@@ -6,8 +6,9 @@ public indirect enum WidgetEntryState: Equatable, Sendable {
     case noData
     case off(temp: Int?, target: Int, mode: Mode)
     case running(temp: Int?, target: Int, mode: Mode, fraction: Double, readiness: String?, curve: [Int])
-    /// The base state (off or running) from a status older than `staleAfter`.
-    case stale(base: WidgetEntryState, savedAt: Date)
+    /// The base state (off or running) from data older than `staleAfter`, or while the bridge cannot
+    /// reach Klafs (it then keeps serving its last status). `asOf` is the age of the data.
+    case stale(base: WidgetEntryState, asOf: Date)
 
     public static let staleAfter: TimeInterval = 10 * 60
 
@@ -26,16 +27,26 @@ public indirect enum WidgetEntryState: Equatable, Sendable {
         case .off, .scheduled, .offline:
             base = .off(temp: status.currentTemperature, target: status.targetTemperature, mode: status.mode)
         }
-        if let savedAt, now.timeIntervalSince(savedAt) > staleAfter {
-            return .stale(base: base, savedAt: savedAt)
+        let asOf = dataAge(status: status, savedAt: savedAt)
+        if status.bridgeStatus != "ok" {
+            return .stale(base: base, asOf: asOf ?? now)
+        }
+        if let asOf, now.timeIntervalSince(asOf) > staleAfter {
+            return .stale(base: base, asOf: asOf)
         }
         return base
     }
 
+    /// The older of when the snapshot was saved and when the bridge last heard from Klafs: a fresh save
+    /// of old bridge data is still old.
+    static func dataAge(status: StatusDTO, savedAt: Date?) -> Date? {
+        [savedAt, status.updatedAt].compactMap { $0 }.min()
+    }
+
     /// "Stand HH:MM" for stale entries, nil otherwise.
     public var staleLine: String? {
-        guard case let .stale(_, savedAt) = self else { return nil }
-        return "Stand " + Formatters.clock(savedAt, timeZone: TimeZone(identifier: "Europe/Berlin")!)
+        guard case let .stale(_, asOf) = self else { return nil }
+        return "Stand " + Formatters.clock(asOf, timeZone: TimeZone(identifier: "Europe/Berlin")!)
     }
 
     /// The entry without the stale wrapper.
