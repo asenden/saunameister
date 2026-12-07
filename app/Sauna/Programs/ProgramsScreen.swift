@@ -2,13 +2,14 @@ import SaunaKit
 import SwiftUI
 
 /// "Programme": the Klafs programs grouped by mode. Tapping one takes its values to the main
-/// screen (the bridge starts nothing); swipe to rename or delete; "+" saves the current settings.
+/// screen (the bridge starts nothing); swipe to rename or delete (after confirming); "+" saves the current settings.
 struct ProgramsScreen: View {
     let model: ProgramsModel
     let sauna: SaunaModel
     let onSelected: () -> Void
 
     @State private var renaming: Program?
+    @State private var deleting: Program?
     @State private var adding = false
     @State private var name = ""
 
@@ -62,9 +63,22 @@ struct ProgramsScreen: View {
                     Task { await model.rename(program, to: entered) }
                 }
             }
+            .confirmationDialog(
+                deleting.map { "Programm „\($0.name)“ löschen?" } ?? "",
+                isPresented: isDeleting, titleVisibility: .visible, presenting: deleting
+            ) { program in
+                Button("Löschen", role: .destructive) {
+                    Task { await model.delete(program) }
+                }
+                Button("Abbrechen", role: .cancel) {}
+            }
             .refreshable { await model.load() }
             .task { await model.load() }
         }
+    }
+
+    private var isDeleting: Binding<Bool> {
+        Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })
     }
 
     private var isRenaming: Binding<Bool> {
@@ -93,9 +107,11 @@ struct ProgramsScreen: View {
             }
         }
         .swipeActions(edge: .trailing) {
-            Button("Löschen", systemImage: "trash", role: .destructive) {
-                Task { await model.delete(program) }
+            // No destructive role: that would slide the row away before the dialog.
+            Button("Löschen", systemImage: "trash") {
+                deleting = program
             }
+            .tint(.red)
             Button("Umbenennen", systemImage: "pencil") {
                 name = program.name
                 renaming = program
