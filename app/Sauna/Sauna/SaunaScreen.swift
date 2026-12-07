@@ -136,10 +136,9 @@ struct SaunaScreen: View {
         }
     }
 
-    /// Heating, ready or a scheduled start: the main button stops.
+    /// Start only when the sauna is definitely off; otherwise (also offline or unknown) the main button stops.
     private var isOn: Bool {
-        guard let state = model.status?.state else { return false }
-        return state == .heating || state == .ready || state == .scheduled
+        !StatusPresenter.offersStart(model.status?.state)
     }
 }
 

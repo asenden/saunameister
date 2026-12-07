@@ -9,6 +9,14 @@ import Testing
         StatusPresenter(status: s, now: now ?? self.now, timeZone: berlin)
     }
 
+    @Test func startIsOfferedOnlyWhenDefinitelyOff() {
+        #expect(StatusPresenter.offersStart(.off))
+        // Anything else may be heating (offline: a disconnected module can still heat) or is unknown: Stop.
+        for state: SaunaState? in [.heating, .ready, .scheduled, .offline, nil] {
+            #expect(!StatusPresenter.offersStart(state), "state \(String(describing: state))")
+        }
+    }
+
     @Test func chipTexts() throws {
         var s = try statusFixture()
         s.state = .off; s.connected = true

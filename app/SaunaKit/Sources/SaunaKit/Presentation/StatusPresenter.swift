@@ -12,6 +12,13 @@ public struct StatusPresenter: Sendable {
         self.timeZone = timeZone
     }
 
+    /// The main button offers "Starten" only when the sauna is definitely off; in every other state
+    /// (heating, ready, scheduled, offline – a disconnected module may still heat – or not loaded yet)
+    /// it offers "Stoppen".
+    public static func offersStart(_ state: SaunaState?) -> Bool {
+        state == .off
+    }
+
     public var chip: String {
         switch status.state {
         case .off: status.connected ? "Aus · online" : "Aus · offline"

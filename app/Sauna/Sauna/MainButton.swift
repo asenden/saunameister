@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Off: "Starten · Face ID" plus "Start um …". On: red "Stoppen" – no confirmation, never disabled.
+/// Off: "Starten · Face ID" plus "Start um …". Any other state (heating, ready, scheduled, offline,
+/// unknown): red "Stoppen" – no confirmation, never disabled.
 struct MainButton: View {
     let isOn: Bool
     let accent: Color
