@@ -72,3 +72,38 @@ import Testing
         #expect(try JSONDecoder().decode(Credentials.self, from: data) == creds)
     }
 }
+
+@Suite struct RepairingTests {
+    let old = Credentials(deviceID: 3, token: "old", host: "sauna.jb23.myds.me")
+    let new = Credentials(deviceID: 9, token: "new", host: "sauna.jb23.myds.me")
+
+    @Test func replacedDeviceIsTheOldRowOnTheSameBridge() {
+        #expect(Repairing.replacedDeviceID(old: old, new: new) == 3)
+    }
+
+    @Test func nothingReplacedOnFirstPairingSameRowOrOtherHost() {
+        #expect(Repairing.replacedDeviceID(old: nil, new: new) == nil)
+        #expect(Repairing.replacedDeviceID(old: Credentials(deviceID: 9, token: "x", host: new.host), new: new) == nil)
+        // An id from another bridge means nothing here: never revoke it on this one.
+        #expect(Repairing.replacedDeviceID(old: Credentials(deviceID: 3, token: "x", host: "other.example"), new: new) == nil)
+    }
+
+    @Test func revokesTheReplacedRow() async {
+        let api = FakeBridge()
+        await Repairing.revokeReplaced(old: old, new: new, api: api)
+        #expect(api.revokedDevices == [3])
+    }
+
+    @Test func revokeFailureIsIgnored() async {
+        let api = FakeBridge()
+        api.failNext("revokeDevice", .unreachable("offline"))
+        await Repairing.revokeReplaced(old: old, new: new, api: api)
+        #expect(api.calls == ["revokeDevice(3)"])
+    }
+
+    @Test func firstPairingRevokesNothing() async {
+        let api = FakeBridge()
+        await Repairing.revokeReplaced(old: nil, new: new, api: api)
+        #expect(api.calls.isEmpty)
+    }
+}

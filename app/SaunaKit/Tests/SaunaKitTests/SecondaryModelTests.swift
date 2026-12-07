@@ -155,6 +155,16 @@ private func freshDefaults() -> UserDefaults { UserDefaults(suiteName: "test-\(U
     #expect(settings(api, defaults: defaults).prefs["start_failed"] == true)
 }
 
+@MainActor @Test func newPairingStartsWithAllPrefsOn() async throws {
+    // A new bridge device row has every kind on; the saved toggles of the old row must not linger.
+    let defaults = freshDefaults()
+    let api = FakeBridge()
+    await settings(api, defaults: defaults).setPref("ready", false)
+    SettingsModel.clearSavedPrefs(in: defaults)
+    #expect(settings(api, defaults: defaults).prefs.values.allSatisfy { $0 })
+    #expect(defaults.dictionary(forKey: "notificationPrefs") == nil)
+}
+
 @MainActor @Test func prefTitlesCoverAllKinds() {
     #expect(SettingsModel.prefTitles.map(\.key) == ["ready", "start_failed", "not_rising", "module_offline", "klafs_login_failed"])
     #expect(SettingsModel.prefTitles.map(\.title) == [

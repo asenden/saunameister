@@ -115,14 +115,21 @@ final class AppEnvironment {
 
     // MARK: pairing
 
-    /// Stores the new device token and builds the models for it.
+    /// Stores the new device token and builds the models for it. A new device row starts with every
+    /// notification kind on, so the saved toggles are forgotten; when this replaces an older row of the
+    /// same bridge ("Neu koppeln"), that row is revoked with the new token (best effort).
     func completePairing(_ new: Credentials) throws {
         guard new.host == SaunaConfig.relyingParty else { throw PairingRefused() }
+        let old = credentials.load()
         try credentials.save(new)
+        SettingsModel.clearSavedPrefs(in: defaults ?? SettingsModel.sharedDefaults)
         pairingPrefill = nil
         showsPairingSheet = false
         selectedTab = .sauna
-        session = makeSession(new)
+        let session = makeSession(new)
+        self.session = session
+        let api = session.api
+        Task { await Repairing.revokeReplaced(old: old, new: new, api: api) }
     }
 
     /// The pairing sheet was closed: a pre-filled code is not kept for later.

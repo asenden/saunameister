@@ -21,6 +21,16 @@ public final class SettingsModel {
 
     static let defaultsKey = "notificationPrefs"
 
+    /// Where the notification toggles are kept: the App Group defaults.
+    public static var sharedDefaults: UserDefaults {
+        UserDefaults(suiteName: SaunaConfig.appGroup) ?? .standard
+    }
+
+    /// A new pairing gives a new bridge device row with every kind on: forget the old row's toggles.
+    public static func clearSavedPrefs(in defaults: UserDefaults = sharedDefaults) {
+        defaults.removeObject(forKey: defaultsKey)
+    }
+
     @ObservationIgnored private let api: any BridgeAPI
     @ObservationIgnored private let credentials: any CredentialStore
     @ObservationIgnored private let defaults: UserDefaults
@@ -28,7 +38,7 @@ public final class SettingsModel {
     public init(
         api: any BridgeAPI,
         credentials: any CredentialStore,
-        defaults: UserDefaults = UserDefaults(suiteName: SaunaConfig.appGroup) ?? .standard
+        defaults: UserDefaults = SettingsModel.sharedDefaults
     ) {
         self.api = api
         self.credentials = credentials
