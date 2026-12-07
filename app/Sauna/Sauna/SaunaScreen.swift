@@ -35,6 +35,7 @@ struct SaunaScreen: View {
                             VStack(spacing: 24) {
                                 ModeBar(model: model)
                                 controls
+                                mainButton
                             }
                             .frame(maxWidth: 420)
                             .padding(.top, 72)
@@ -44,7 +45,9 @@ struct SaunaScreen: View {
                         VStack(spacing: 20) {
                             header(presenter)
                             ModeBar(model: model)
-                            ring(presenter)
+                            // Short screens (iPhone Duo, landscape) shrink the ring instead of
+                            // pushing the controls out of view.
+                            ring(presenter, maxSide: min(360, geometry.size.height * 0.4))
                             controls
                         }
                         .padding(.horizontal, 20)
@@ -52,6 +55,14 @@ struct SaunaScreen: View {
                     }
                 }
                 .scrollIndicators(.hidden)
+                .safeAreaInset(edge: .bottom) {
+                    // Phone: start/stop stays pinned above the tab bar, never below the fold.
+                    if geometry.size.width <= 700 {
+                        mainButton
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 10)
+                    }
+                }
             }
         }
         .background(theme.background)
@@ -105,7 +116,7 @@ struct SaunaScreen: View {
         return texts
     }
 
-    private func ring(_ presenter: StatusPresenter?) -> some View {
+    private func ring(_ presenter: StatusPresenter?, maxSide: CGFloat = 360) -> some View {
         ThermostatRing(
             status: shown,
             presenter: presenter,
@@ -113,7 +124,7 @@ struct SaunaScreen: View {
             onSet: { model.setTarget($0) },
             onStep: { model.adjustTarget(by: $0) }
         )
-        .frame(maxWidth: 360)
+        .frame(maxWidth: maxSide)
     }
 
     private var controls: some View {
@@ -126,14 +137,17 @@ struct SaunaScreen: View {
                 ) { level in Task { await model.setLevel(level) } }
             }
             ControlTiles(model: model, accent: theme.accent)
-            MainButton(
-                isOn: isOn,
-                accent: theme.accent,
-                onStart: { startRequest = StartRequest(autoStart: true) },
-                onStartLater: { startRequest = StartRequest(scheduled: true) },
-                onStop: { Task { await model.stop() } }
-            )
         }
+    }
+
+    private var mainButton: some View {
+        MainButton(
+            isOn: isOn,
+            accent: theme.accent,
+            onStart: { startRequest = StartRequest(autoStart: true) },
+            onStartLater: { startRequest = StartRequest(scheduled: true) },
+            onStop: { Task { await model.stop() } }
+        )
     }
 
     /// Start only when the sauna is definitely off; otherwise (also offline or unknown) the main button stops.
@@ -164,6 +178,10 @@ struct SaunaScreen: View {
 
 #Preview("Dienstfehler") {
     SaunaScreen(session: PreviewData.session(.bridgeError), startRequest: .constant(nil))
+}
+
+#Preview("Kurzer Bildschirm", traits: .fixedLayout(width: 540, height: 800)) {
+    SaunaScreen(session: PreviewData.session(.off), startRequest: .constant(nil))
 }
 
 #Preview("iPad", traits: .fixedLayout(width: 1180, height: 820)) {
