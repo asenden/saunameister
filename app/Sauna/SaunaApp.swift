@@ -9,6 +9,11 @@ struct SaunaApp: App {
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-demo-off") { return PreviewData.environment(paired: true, scenario: .off) }
         if arguments.contains("-demo-heating") { return PreviewData.environment(paired: true) }
+        if UserDefaults.standard.integer(forKey: "demo-session") > 0 {
+            let environment = PreviewData.environment(paired: true, scenario: .off)
+            environment.selectedTab = .history
+            return environment
+        }
         #endif
         return AppEnvironment.live()
     }()

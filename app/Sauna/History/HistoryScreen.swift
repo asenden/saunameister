@@ -5,9 +5,10 @@ import SwiftUI
 struct HistoryScreen: View {
     let model: HistoryModel
     let mode: Mode?
+    @State private var path = Self.initialPath
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 if let error = model.error {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
@@ -36,6 +37,15 @@ struct HistoryScreen: View {
             .refreshable { await model.load() }
             .task { await model.load() }
         }
+    }
+
+    /// DEBUG only: `-demo-session <id>` opens that session right away (layout checks in the simulator).
+    private static var initialPath: [Int] {
+        #if DEBUG
+        let id = UserDefaults.standard.integer(forKey: "demo-session")
+        if id > 0 { return [id] }
+        #endif
+        return []
     }
 }
 

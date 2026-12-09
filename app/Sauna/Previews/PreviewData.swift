@@ -50,6 +50,7 @@ enum PreviewData {
     static var programs: [Program] { decode([Program].self, programsJSON) }
     static var sessions: [SessionSummary] { decode([SessionSummary].self, sessionsJSON) }
     static var sessionDetail: SessionDetail { decode(SessionDetail.self, sessionDetailJSON) }
+    static var sanariumDetail: SessionDetail { decode(SessionDetail.self, sanariumDetailJSON) }
     static var devices: [DeviceDTO] { decode([DeviceDTO].self, devicesJSON) }
     static var pairingCode: PairingCode {
         PairingCode(
@@ -148,6 +149,21 @@ enum PreviewData {
      ]}
     """
 
+    static let sanariumDetailJSON = """
+    {"id": 11, "started_at": "2026-12-04T19:05:00+01:00", "ended_at": "2026-12-04T20:30:00+01:00",
+     "mode": "sanarium", "target": 60, "ready_at": "2026-12-04T19:40:00+01:00", "heatup_minutes": 35, "max_temperature": 61,
+     "points": [
+      {"at": "2026-12-04T19:05:00+01:00", "temperature": 21, "target": 60, "humidity": 18},
+      {"at": "2026-12-04T19:15:00+01:00", "temperature": 34, "target": 60, "humidity": 14},
+      {"at": "2026-12-04T19:25:00+01:00", "temperature": 47, "target": 60, "humidity": 12},
+      {"at": "2026-12-04T19:40:00+01:00", "temperature": 60, "target": 60, "humidity": 22},
+      {"at": "2026-12-04T19:50:00+01:00", "temperature": 61, "target": 60, "humidity": 38},
+      {"at": "2026-12-04T20:05:00+01:00", "temperature": 60, "target": 60, "humidity": 46},
+      {"at": "2026-12-04T20:20:00+01:00", "temperature": 60, "target": 60, "humidity": 48},
+      {"at": "2026-12-04T20:30:00+01:00", "temperature": 59, "target": 60, "humidity": 47}
+     ]}
+    """
+
     static let devicesJSON = """
     [{"id": 1, "name": "iPhone von Anna", "person": "Anna", "last_seen": "2026-12-06T17:56:10+01:00", "is_me": true},
      {"id": 2, "name": "iPad Wohnzimmer", "person": "Ben", "last_seen": null, "is_me": false}]
@@ -242,7 +258,8 @@ actor PreviewBridge: BridgeAPI {
         return programList
     }
     func selectProgram(id: String) async throws -> StatusDTO {
-        guard let program = programList.first(where: { $0.id == id }) else { throw ClientError.decoding }
+        guard let program = programList.first(where: { $0.id == id }) else {
+            throw ClientError.decoding }
         return try reply { status in
             status.mode = program.mode
             status.targetTemperature = program.temperature
@@ -254,8 +271,8 @@ actor PreviewBridge: BridgeAPI {
 
     func sessions(limit: Int) async throws -> [SessionSummary] { PreviewData.sessions }
     func session(id: Int) async throws -> SessionDetail {
-        let detail = PreviewData.sessionDetail
-        guard id == detail.id else { throw ClientError.bridge(BridgeError(code: "not_found", detail: "Saunagang nicht gefunden.")) }
+        guard let detail = [PreviewData.sessionDetail, PreviewData.sanariumDetail].first(where: { $0.id == id }) else { throw ClientError.bridge(BridgeError(code: "not_found", detail: "Saunagang nicht gefunden."))
+        }
         return detail
     }
 
