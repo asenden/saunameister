@@ -52,7 +52,7 @@ ALERT_TEXTS: dict[AlertKind, tuple[str, str]] = {
     ),
     AlertKind.START_FAILED: (
         "Start nicht angekommen",
-        "Die Sauna heizt nicht. Bitte Bedienteil prüfen (Schlüsselschalter?).",
+        "Die Sauna heizt nicht. Bitte am Bedienteil die Kabinenkontrolle prüfen.",
     ),
     AlertKind.NOT_RISING: (
         "Temperatur steigt nicht",

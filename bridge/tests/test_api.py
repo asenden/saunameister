@@ -317,6 +317,7 @@ async def test_status_dto_shape(api, auth_headers, polled):
         "forecast_ready_at": None,
         "updated_at": "2026-12-06T17:00:00+01:00",
         "bridge_status": "ok",
+        "cabin_check_required": False,
     }
 
 
@@ -1138,3 +1139,32 @@ async def test_a_client_cannot_pick_its_own_address():
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         await client.get("/", headers={"X-Forwarded-For": "1.2.3.4, 203.0.113.7"})
     assert seen == ["203.0.113.7"]
+
+
+# --- cabin check (Klafs "Kabinenkontrolle") -------------------------------------------------
+
+
+async def test_status_says_whether_the_cabin_check_expired(
+    api, auth_headers, fake_client, container
+):
+    fake_client.status = dataclasses.replace(fake_client.status, cabin_check_expired=True)
+    await container.poller.poll_once()
+    r = await api.get("/api/v1/status", headers=auth_headers)
+    assert r.json()["cabin_check_required"] is True
+
+
+async def test_status_without_expired_cabin_check(api, auth_headers, polled):
+    r = await api.get("/api/v1/status", headers=auth_headers)
+    assert r.json()["cabin_check_required"] is False
+
+
+async def test_start_rejected_for_an_expired_cabin_check_says_what_to_do(
+    api, auth_headers, fake_client, container, supervisor
+):
+    fake_client.status = dataclasses.replace(fake_client.status, cabin_check_expired=True)
+    await container.poller.poll_once()
+    fake_client.fail_next("start", KlafsCommandRejected("Fehler"))
+    r = await start_with_pin(api, auth_headers)
+    assert r.status_code == 409 and r.json()["error"] == "cabin_check_required"
+    assert "Kabinenkontrolle" in r.json()["detail"]
+    assert supervisor.started_calls == []

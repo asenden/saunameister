@@ -86,6 +86,9 @@ class SaunaStatus:
     remaining_minutes: int | None
     light: Light
     sunset: Light
+    # Klafs statusCode 1, "Standby-Zeit abgelaufen": the remote start needs the on-site cabin
+    # check again (panel: "Kabinenkontrolle", then open and close the cabin door)
+    cabin_check_expired: bool = False
 
     @property
     def is_active(self) -> bool:
@@ -132,4 +135,5 @@ class SaunaStatus:
             remaining_minutes=remaining,
             light=Light(bool(data.get("lightIsOn")), data.get("lightBrightness", 0)),
             sunset=Light(bool(data.get("sunsetIsOn")), data.get("sunsetBrightness", 0)),
+            cabin_check_expired=data.get("statusCode") == 1,
         )

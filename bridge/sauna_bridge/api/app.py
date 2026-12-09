@@ -31,6 +31,11 @@ LEVEL_RANGE = (1, 10)
 BATHING_HOURS = (0, 12)
 BATHING_MINUTES = (0, 59)
 SESSION_LIMIT = (1, 500)
+CABIN_CHECK_TEXT = (
+    "Fernstart gesperrt: Die Freigabe der Sauna ist abgelaufen. Am Bedienteil "
+    "„Kabinenkontrolle“ antippen, dann innerhalb von 30 Minuten die Saunatür öffnen, "
+    "den Ofen prüfen und die Tür wieder schließen."
+)
 _HHMM = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 
 
@@ -348,7 +353,12 @@ def create_app(c: Container, *, run_background: bool = True) -> FastAPI:
                 raise invalid("Passkey-Bestätigung fehlt.")
             c.passkeys.verify_start(device.id, body.challenge_id, body.credential)
         # only reached after a correct PIN or a valid passkey
-        await c.client.start(at)
+        try:
+            await c.client.start(at)
+        except KlafsCommandRejected as e:
+            if c.poller.latest is not None and c.poller.latest.cabin_check_expired:
+                raise ApiError(409, "cabin_check_required", CABIN_CHECK_TEXT) from e
+            raise
         c.supervisor.started(at, device.id)
         return await after_command(device, "start", s.hhmm(at) or "")
 

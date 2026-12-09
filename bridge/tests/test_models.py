@@ -63,3 +63,10 @@ def test_schedule_and_remaining(fixtures_dir):
         )
     )
     assert s.scheduled_start == (18, 30) and s.remaining_minutes == 135
+
+
+@pytest.mark.parametrize(("code", "expired"), [(0, False), (1, True), (2, False), (None, False)])
+def test_cabin_check_expired_from_status_code(fixtures_dir, code, expired):
+    # Klafs web app: statusCode 1 = "Standby-Zeit abgelaufen – Bitte Kontrolle vor Ort vornehmen"
+    status = SaunaStatus.from_klafs(load(fixtures_dir, statusCode=code))
+    assert status.cabin_check_expired is expired

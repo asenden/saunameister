@@ -137,6 +137,7 @@ def status_dto(
         "forecast_ready_at": iso(forecast, tz),
         "updated_at": iso(updated_at, tz),
         "bridge_status": bridge_status,
+        "cabin_check_required": s.cabin_check_expired,
     }
 
 

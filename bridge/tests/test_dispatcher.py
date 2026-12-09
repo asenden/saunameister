@@ -178,7 +178,7 @@ async def test_alert_texts(dispatcher, store, sent):
     assert [a.payload["aps"]["alert"] for a in alerts] == [
         {
             "title": "Start nicht angekommen",
-            "body": "Die Sauna heizt nicht. Bitte Bedienteil prüfen (Schlüsselschalter?).",
+            "body": "Die Sauna heizt nicht. Bitte am Bedienteil die Kabinenkontrolle prüfen.",
         },
         {
             "title": "Temperatur steigt nicht",
