@@ -161,7 +161,7 @@ private func waitUntil(_ condition: @Sendable () -> Bool) async {
     await rig.model.refresh()
     var returned = try statusFixture("status_off"); returned.light = LightState(on: true, brightness: 10)
     api.status = returned
-    await rig.model.toggleLight(.main)
+    await rig.model.setLight(.main, on: true)
     #expect(api.calls.last == "setLight(main,on=true,brightness=10)")
     #expect(rig.snapshots.load()?.status == returned)
     #expect(rig.snapshots.load()?.savedAt == Date(timeIntervalSince1970: 1_000))

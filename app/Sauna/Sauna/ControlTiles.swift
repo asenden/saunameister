@@ -1,20 +1,20 @@
 import SaunaKit
 import SwiftUI
 
-/// Three glass tiles: remaining/bathing time (tap = change), light and sunset (tap = on/off,
-/// long press = brightness 1–10). The bathing time is only written when the user confirms the sheet.
+/// Three glass tiles: remaining/bathing time, light and sunset. A tap opens a sheet: the bathing
+/// time is only written when the user confirms it, a light switch or brightness is sent at once.
 struct ControlTiles: View {
     let model: SaunaModel
     let accent: Color
 
     private enum Editor: Identifiable {
         case bathingTime(BathingTime)
-        case brightness(LightKind, LightState)
+        case light(LightKind)
 
         var id: String {
             switch self {
             case .bathingTime: "bathing"
-            case .brightness(let which, _): which.rawValue
+            case .light(let which): which.rawValue
             }
         }
     }
@@ -36,10 +36,8 @@ struct ControlTiles: View {
                 BathingTimeSheet(current: current) { set, hours, minutes in
                     Task { await model.setBathingTime(set: set, hours: hours, minutes: minutes) }
                 }
-            case .brightness(let which, let state):
-                BrightnessSheet(title: which == .main ? "Licht" : "Sunset", initial: state.brightness, accent: accent) {
-                    value in Task { await model.setBrightness(which, value) }
-                }
+            case .light(let which):
+                LightSheet(model: model, which: which, accent: accent)
             }
         }
     }
@@ -63,21 +61,17 @@ struct ControlTiles: View {
     }
 
     private func lightTile(_ which: LightKind, title: String, symbol: String) -> some View {
-        let state = model.status.map { which == .main ? $0.light : $0.sunset }
+        let state = model.lightState(which)
         let value = state.map { $0.on ? "An · \($0.brightness)" : "Aus" } ?? "–"
         return Tile(
             title: title, value: value,
             symbol: state?.on == true ? symbol + ".fill" : symbol, isOn: state?.on == true, accent: accent
         )
-        .onTapGesture { Task { await model.toggleLight(which) } }
-        .onLongPressGesture {
-            if let state { editor = .brightness(which, state) }
+        .onTapGesture {
+            if state != nil { editor = .light(which) }
         }
         .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Ein- oder ausschalten")
-        .accessibilityAction(named: "Helligkeit") {
-            if let state { editor = .brightness(which, state) }
-        }
+        .accessibilityHint("Ein- und ausschalten, Helligkeit einstellen")
     }
 
     /// 135 → "2:15 h"
@@ -166,37 +160,71 @@ private struct BathingTimeSheet: View {
     }
 }
 
-/// Brightness 1–10 of the light or the sunset; sent when the slider is released.
-private struct BrightnessSheet: View {
-    let title: String
+/// On/off and brightness 1–10 of the light or the sunset. Both are sent at once (the brightness
+/// when the slider is released); the sheet follows the sauna's answer and says when one failed.
+private struct LightSheet: View {
+    let model: SaunaModel
+    let which: LightKind
     let accent: Color
-    let onSet: (Int) -> Void
-    @State private var value: Double
+    @State private var brightness: Double
+    @State private var wantedOn: Bool?
+    @State private var sending = false
+    @State private var failure: String?
     @Environment(\.dismiss) private var dismiss
 
-    init(title: String, initial: Int, accent: Color, onSet: @escaping (Int) -> Void) {
-        self.title = title
+    init(model: SaunaModel, which: LightKind, accent: Color) {
+        self.model = model
+        self.which = which
         self.accent = accent
-        self.onSet = onSet
-        _value = State(initialValue: Double(min(max(initial, 1), 10)))
+        _brightness = State(initialValue: Double(min(max(model.lightState(which)?.brightness ?? 5, 1), 10)))
     }
+
+    private var title: String { which == .main ? "Licht" : "Sunset" }
+    private var isOn: Bool { wantedOn ?? model.lightState(which)?.on ?? false }
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 16) {
-                Text("Helligkeit \(Int(value))")
-                    .font(.title2.weight(.semibold))
-                    .monospacedDigit()
-                Slider(value: $value, in: 1...10, step: 1) {
-                    Text("Helligkeit")
-                } minimumValueLabel: {
-                    Image(systemName: "sun.min")
-                } maximumValueLabel: {
-                    Image(systemName: "sun.max.fill")
-                } onEditingChanged: { editing in
-                    if !editing { onSet(Int(value)) }
+            VStack(alignment: .leading, spacing: 22) {
+                Toggle(isOn: Binding(get: { isOn }, set: { on in
+                    wantedOn = on
+                    run { await model.setLight(which, on: on) }
+                })) {
+                    Label(isOn ? "Eingeschaltet" : "Ausgeschaltet",
+                          systemImage: which == .main ? (isOn ? "lightbulb.fill" : "lightbulb")
+                                                      : (isOn ? "sun.horizon.fill" : "sun.horizon"))
+                        .font(.headline)
                 }
                 .tint(accent)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Helligkeit \(Int(brightness))")
+                        .font(.subheadline.weight(.medium))
+                        .monospacedDigit()
+                    Slider(value: $brightness, in: 1...10, step: 1) {
+                        Text("Helligkeit")
+                    } minimumValueLabel: {
+                        Image(systemName: "sun.min")
+                    } maximumValueLabel: {
+                        Image(systemName: "sun.max.fill")
+                    } onEditingChanged: { editing in
+                        if !editing { run { await model.setBrightness(which, Int(brightness)) } }
+                    }
+                    .tint(accent)
+                }
+                .disabled(!isOn)
+                .opacity(isOn ? 1 : 0.4)
+
+                Group {
+                    if sending {
+                        Label("Wird an die Sauna gesendet …", systemImage: "arrow.up.circle")
+                            .foregroundStyle(.secondary)
+                    } else if let failure {
+                        Label(failure, systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.red)
+                    }
+                }
+                .font(.footnote)
+                .frame(minHeight: 20, alignment: .top)
             }
             .padding(24)
             .navigationTitle(title)
@@ -207,7 +235,19 @@ private struct BrightnessSheet: View {
                 }
             }
         }
-        .presentationDetents([.height(220)])
+        .presentationDetents([.height(300)])
+    }
+
+    /// Sends one command; afterwards the switch shows what the sauna reported again.
+    private func run(_ command: @escaping () async -> Void) {
+        Task {
+            sending = true
+            failure = nil
+            await command()
+            sending = false
+            wantedOn = nil
+            failure = model.error
+        }
     }
 }
 

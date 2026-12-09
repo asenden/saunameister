@@ -107,9 +107,10 @@ public final class SaunaModel {
         await send { try await $0.setBathingTime(set: set, hours: hours, minutes: minutes) }
     }
 
-    public func toggleLight(_ which: LightKind) async {
+    /// Switches the light on or off and keeps its brightness.
+    public func setLight(_ which: LightKind, on: Bool) async {
         guard let state = lightState(which) else { return }
-        await send { try await $0.setLight(which, on: !state.on, brightness: state.brightness) }
+        await send { try await $0.setLight(which, on: on, brightness: state.brightness) }
     }
 
     public func setBrightness(_ which: LightKind, _ brightness: Int) async {
@@ -150,7 +151,7 @@ public final class SaunaModel {
 
     // MARK: plumbing
 
-    private func lightState(_ which: LightKind) -> LightState? {
+    public func lightState(_ which: LightKind) -> LightState? {
         status.map { which == .main ? $0.light : $0.sunset }
     }
 
