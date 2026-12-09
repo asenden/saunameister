@@ -15,7 +15,9 @@ struct ThermostatRing: View {
 
     private static let sweep = 270.0
     private static let startAngle = 135.0
-    private let lineWidth: CGFloat = 18
+    /// Everything inside the ring is drawn for a 300 pt ring and scales down with it (short phones,
+    /// large text elsewhere on the screen), so the numbers never spill over the arc or the steppers.
+    private static let designSide: CGFloat = 300
 
     private var range: ClosedRange<Int> { (status?.mode ?? .sauna).temperatureRange }
 
@@ -29,22 +31,24 @@ struct ThermostatRing: View {
     var body: some View {
         GeometryReader { geometry in
             let side = min(geometry.size.width, geometry.size.height)
+            let scale = min(1, side / Self.designSide)
+            let lineWidth = max(10, 18 * scale)
             let radius = (side - lineWidth) / 2 - 8
             let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
             ZStack {
-                arc(to: 1)
+                arc(to: 1, lineWidth: lineWidth)
                     .stroke(.white.opacity(0.12), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                arc(to: targetFraction * (presenter?.ringFraction ?? 0))
+                arc(to: targetFraction * (presenter?.ringFraction ?? 0), lineWidth: lineWidth)
                     .stroke(
                         AngularGradient(colors: theme.arc, center: .center,
                                         startAngle: .degrees(Self.startAngle), endAngle: .degrees(Self.startAngle + Self.sweep)),
                         style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                     .animation(.easeOut(duration: 0.5), value: presenter?.ringFraction)
-                centerText
-                steppers
+                centerText(scale)
+                steppers(scale)
                     .offset(y: radius * 0.78)
                 if status != nil {
-                    knob
+                    knob(lineWidth: lineWidth)
                         .position(point(at: targetFraction, center: center, radius: radius))
                         .gesture(drag(center: center))
                 }
@@ -66,43 +70,46 @@ struct ThermostatRing: View {
 
     // MARK: parts
 
-    private func arc(to fraction: Double) -> some Shape {
+    private func arc(to fraction: Double, lineWidth: CGFloat) -> some Shape {
         Circle()
             .inset(by: lineWidth / 2 + 8)
             .trim(from: 0, to: 0.75 * fraction)
             .rotation(.degrees(Self.startAngle))
     }
 
-    private var centerText: some View {
-        VStack(spacing: 6) {
+    private func centerText(_ scale: CGFloat) -> some View {
+        VStack(spacing: 6 * scale) {
             Text(status?.currentTemperature.map { "\($0)°" } ?? "–")
-                .font(.system(size: 76, weight: .semibold, design: .rounded))
+                .font(.system(size: 76 * scale, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .contentTransition(.numericText())
             if let presenter {
                 Text(presenter.targetLine)
-                    .font(.title3.weight(.medium))
+                    .font(.system(size: max(13, 20 * scale), weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(theme.accent)
                 if let readiness = presenter.readinessLine {
                     Text(readiness)
-                        .font(.subheadline)
+                        .font(.system(size: max(12, 15 * scale)))
                         .foregroundStyle(.secondary)
                 }
             }
         }
-        .padding(.bottom, 24)
+        .lineLimit(1)
+        .padding(.bottom, 24 * scale)
     }
 
-    private var steppers: some View {
-        GlassEffectContainer(spacing: 24) {
-            HStack(spacing: 56) {
+    private func steppers(_ scale: CGFloat) -> some View {
+        let glyph = Font.system(size: max(14, 20 * scale), weight: .semibold)
+        let box = 28 * scale
+        return GlassEffectContainer(spacing: 24 * scale) {
+            HStack(spacing: 56 * scale) {
                 Button { onStep(-1) } label: {
-                    Image(systemName: "minus").font(.title3.weight(.semibold)).frame(width: 28, height: 28)
+                    Image(systemName: "minus").font(glyph).frame(width: box, height: box)
                 }
                 .accessibilityLabel("Kälter")
                 Button { onStep(1) } label: {
-                    Image(systemName: "plus").font(.title3.weight(.semibold)).frame(width: 28, height: 28)
+                    Image(systemName: "plus").font(glyph).frame(width: box, height: box)
                 }
                 .accessibilityLabel("Wärmer")
             }
@@ -112,7 +119,7 @@ struct ThermostatRing: View {
         .disabled(status == nil)
     }
 
-    private var knob: some View {
+    private func knob(lineWidth: CGFloat) -> some View {
         Circle()
             .fill(.white)
             .frame(width: lineWidth + 10, height: lineWidth + 10)
