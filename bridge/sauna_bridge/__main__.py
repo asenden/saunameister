@@ -81,6 +81,9 @@ def configure_logging() -> None:
     logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
+TRUSTED_PROXIES = "127.0.0.1,::1,172.16.0.0/12"
+
+
 def _serve() -> int:
     import uvicorn
 
@@ -91,15 +94,16 @@ def _serve() -> int:
     c = build_container(settings)
     if c.apns is not None and not c.apns.enabled:
         log.warning("APNS_KEY_PATH/APNS_KEY_ID not set: push notifications are disabled")
-    # Only the DSM reverse proxy can reach the port (compose publishes 127.0.0.1:8085),
-    # so its X-Forwarded-* headers can be trusted.
+    # Only the DSM reverse proxy can reach the port (compose publishes 127.0.0.1:8085); it
+    # reaches the container from the Docker network. Trust just that hop: with "*" uvicorn
+    # takes the left-most X-Forwarded-For entry, which any client can write itself.
     server = uvicorn.Server(
         uvicorn.Config(
             create_app(c),
             host="0.0.0.0",
             port=8080,
             proxy_headers=True,
-            forwarded_allow_ips="*",
+            forwarded_allow_ips=TRUSTED_PROXIES,
         )
     )
 

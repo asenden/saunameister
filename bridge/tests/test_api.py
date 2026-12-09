@@ -7,6 +7,7 @@ from datetime import timedelta
 import httpx
 import pytest
 
+from sauna_bridge.__main__ import TRUSTED_PROXIES
 from sauna_bridge.api.app import create_app
 from sauna_bridge.api.container import Container
 from sauna_bridge.auth.devices import DeviceAuth
@@ -1059,8 +1060,81 @@ def test_cli_serve_runs_uvicorn(monkeypatch, tmp_path):
     assert main(["serve"]) == 0
     cfg = seen["config"]
     assert (cfg.host, cfg.port, cfg.proxy_headers, cfg.forwarded_allow_ips) == (
-        "0.0.0.0", 8080, True, "*"
+        "0.0.0.0", 8080, True, TRUSTED_PROXIES
     )
     assert seen["healthz"] == {"ok": True}
     assert seen["status"] == 401
     assert seen["closed"] == 1
+
+
+# --- unauthenticated traffic --------------------------------------------------------------
+
+
+@pytest.fixture
+def from_address(container):
+    """Clients for the same app as seen from different client addresses."""
+    app = create_app(container, run_background=False)
+
+    def make(address: str) -> httpx.AsyncClient:
+        transport = httpx.ASGITransport(app=app, client=(address, 4711))
+        return httpx.AsyncClient(transport=transport, base_url="http://test")
+
+    return make
+
+
+BAD = {"Authorization": "Bearer not-a-real-token"}
+
+
+async def test_api_description_is_not_public(api):
+    assert (await api.get("/openapi.json")).status_code == 404
+
+
+async def test_bad_tokens_from_one_address_are_cut_off(from_address, auth_headers):
+    attacker, other = from_address("203.0.113.7"), from_address("198.51.100.2")
+    for _ in range(20):
+        assert (await attacker.get("/api/v1/devices", headers=BAD)).status_code == 401
+    r = await attacker.get("/api/v1/devices", headers=BAD)
+    assert r.status_code == 429 and r.json()["error"] == "too_many_failures"
+    # nobody else is affected, and a valid device behind the same address still works
+    assert (await other.get("/api/v1/devices", headers=BAD)).status_code == 401
+    assert (await attacker.get("/api/v1/devices", headers=auth_headers)).status_code == 200
+
+
+async def test_cut_off_ends_after_the_window(from_address, fake_clock):
+    attacker = from_address("203.0.113.7")
+    for _ in range(21):
+        await attacker.get("/api/v1/devices", headers=BAD)
+    fake_clock.advance(11 * 60)
+    assert (await attacker.get("/api/v1/devices", headers=BAD)).status_code == 401
+
+
+async def test_one_address_cannot_lock_pairing_for_everyone(from_address, container):
+    attacker, family = from_address("203.0.113.7"), from_address("198.51.100.2")
+    body = {"code": "WRONG-CODE", "device_name": "x", "person": "x"}
+    for _ in range(5):
+        assert (await attacker.post("/api/v1/pair", json=body)).status_code == 400
+    r = await attacker.post("/api/v1/pair", json=body)
+    assert r.status_code == 429 and r.json()["error"] == "too_many_failures"
+    code = container.devices.create_pairing_code().code
+    r = await family.post(
+        "/api/v1/pair", json={"code": code, "device_name": "iPad", "person": "Donata"}
+    )
+    assert r.status_code == 200
+
+
+async def test_a_client_cannot_pick_its_own_address():
+    """DSM's nginx appends the real address to whatever X-Forwarded-For the client sent."""
+    from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+
+    seen = []
+
+    async def app(scope, receive, send):
+        seen.append(scope["client"][0])
+        await send({"type": "http.response.start", "status": 204, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+
+    proxied = ProxyHeadersMiddleware(app, trusted_hosts=TRUSTED_PROXIES)
+    transport = httpx.ASGITransport(app=proxied, client=("172.18.0.1", 51000))
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        await client.get("/", headers={"X-Forwarded-For": "1.2.3.4, 203.0.113.7"})
+    assert seen == ["203.0.113.7"]

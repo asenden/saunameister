@@ -5,6 +5,7 @@ import logging
 import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
+from datetime import timedelta
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
@@ -16,6 +17,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from sauna_bridge.api import schemas as s
 from sauna_bridge.api.container import Container
 from sauna_bridge.auth.devices import PairingError, PairingLocked, Unauthorized
+from sauna_bridge.auth.limiter import FailureLimiter, TooManyFailures
 from sauna_bridge.auth.passkeys import PasskeyInvalid, apple_app_site_association
 from sauna_bridge.auth.start_guard import InvalidChallenge, StartDenied, StartLocked, WrongPin
 from sauna_bridge.klafs.client import KlafsAuthError, KlafsCommandRejected, KlafsError
@@ -60,6 +62,11 @@ def _error_response(e: Exception, tz: ZoneInfo) -> JSONResponse:
     match e:
         case ApiError():
             return _error(e.status, e.error, e.detail, **e.extra)
+        case TooManyFailures():
+            return _error(
+                429, "too_many_failures",
+                "Zu viele fehlgeschlagene Anfragen. Bitte später erneut versuchen.",
+            )
         case Unauthorized():
             return _error(401, "unauthorized", "Gerät nicht angemeldet oder Zugang widerrufen.")
         case PairingLocked():
@@ -130,7 +137,7 @@ def _validation_detail(e: RequestValidationError) -> str:
 
 # base classes suffice: Starlette picks the handler along the exception's MRO
 _HANDLED = (
-    ApiError, Unauthorized, PairingError, StartDenied, KlafsError,
+    ApiError, TooManyFailures, Unauthorized, PairingError, StartDenied, KlafsError,
     RequestValidationError, StarletteHTTPException, Exception,
 )
 
@@ -149,7 +156,21 @@ def create_app(c: Container, *, run_background: bool = True) -> FastAPI:
                 with suppress(asyncio.CancelledError):
                     await task
 
-    app = FastAPI(title="sauna-bridge", lifespan=lifespan, docs_url=None, redoc_url=None)
+    # no API description either: nothing public tells a stranger what the bridge can do
+    app = FastAPI(
+        title="sauna-bridge", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
+    )
+    bad_tokens = FailureLimiter(
+        c.clock, limit=20, window=timedelta(minutes=10), what="invalid device tokens"
+    )
+    # below the shared pairing lock (10 in 15 min), so one address cannot set it off alone
+    bad_codes = FailureLimiter(
+        c.clock, limit=5, window=timedelta(minutes=15), what="invalid pairing codes"
+    )
+
+    def address(request: Request) -> str:
+        return request.client.host if request.client else "unknown"
+
 
     async def handle(_: Request, e: Exception) -> JSONResponse:
         return _error_response(e, tz)
@@ -159,7 +180,12 @@ def create_app(c: Container, *, run_background: bool = True) -> FastAPI:
 
     async def current_device(request: Request) -> DeviceRow:
         # Always first: guard and passkey methods trust the device id they are given.
-        return c.devices.authenticate(request.headers.get("authorization"))
+        try:
+            return c.devices.authenticate(request.headers.get("authorization"))
+        except Unauthorized:
+            bad_tokens.check(address(request))
+            bad_tokens.record(address(request))
+            raise
 
     Device = Annotated[DeviceRow, Depends(current_device)]
 
@@ -218,9 +244,16 @@ def create_app(c: Container, *, run_background: bool = True) -> FastAPI:
     api = APIRouter(prefix="/api/v1")
 
     @api.post("/pair")
-    async def pair(body: s.PairIn) -> dict:
-        device_id, token = c.devices.pair(body.code, clean_name(body.device_name),
-                                          clean_name(body.person))
+    async def pair(body: s.PairIn, request: Request) -> dict:
+        bad_codes.check(address(request))
+        try:
+            device_id, token = c.devices.pair(body.code, clean_name(body.device_name),
+                                              clean_name(body.person))
+        except PairingLocked:
+            raise
+        except PairingError:
+            bad_codes.record(address(request))
+            raise
         return {"device_id": device_id, "token": token}
 
     # --- status & control --------------------------------------------------------------
