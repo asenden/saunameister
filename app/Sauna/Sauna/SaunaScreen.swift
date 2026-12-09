@@ -75,14 +75,16 @@ struct SaunaScreen: View {
                 .overlay(alignment: .bottom) {
                     // phone: next to the finger, just above start/stop, and on top of the layout,
                     // so it never pushes the tiles beneath the button
-                    if geometry.size.width <= 700, let error = model.error {
-                        commandError(error)
+                    // The cabin-check hint floats there too; the answer to a command replaces it.
+                    if geometry.size.width <= 700, let text = model.error ?? presenter?.cabinCheckBanner {
+                        floatingNote(text)
                             .padding(.horizontal, 20)
                             .padding(.bottom, floatingButtonHeight)
                             .transition(.opacity)
                     }
                 }
                 .animation(.easeInOut(duration: 0.2), value: model.error)
+                .animation(.easeInOut(duration: 0.2), value: presenter?.cabinCheckBanner)
             }
         }
         .background(theme.background)
@@ -146,27 +148,33 @@ struct SaunaScreen: View {
 
     private func banners(_ presenter: StatusPresenter?, includesCommandError: Bool) -> [String] {
         var texts: [String] = []
+        // phones float the cabin-check hint above the start button instead (see body)
+        if includesCommandError, let hint = presenter?.cabinCheckBanner { texts.append(hint) }
         if let banner = presenter?.bridgeBanner { texts.append(banner) }
         if includesCommandError, let error = model.error, !texts.contains(error) { texts.append(error) }
         return texts
     }
 
     private func banner(_ text: String) -> some View {
-        Label(text, systemImage: "exclamationmark.triangle.fill")
+        // the cabin check is a step at the sauna, not a fault: door symbol and a calmer colour
+        let isCabinCheck = text == StatusPresenter.cabinCheckText
+        return Label(text, systemImage: isCabinCheck ? "door.left.hand.open" : "exclamationmark.triangle.fill")
             .font(.footnote.weight(.medium))
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
-            .glassEffect(.regular.tint(.red.opacity(0.3)), in: .rect(cornerRadius: 16))
+            .glassEffect(.regular.tint((isCabinCheck ? Color.orange : .red).opacity(0.3)), in: .rect(cornerRadius: 16))
     }
 
-    /// Phone: the answer to the last command, floating just above the start/stop button.
-    /// It lets taps through to what lies beneath and disappears with the next good status.
-    private func commandError(_ text: String) -> some View {
-        Label(text, systemImage: "exclamationmark.triangle.fill")
+    /// Phone: the answer to the last command, or the cabin-check hint, floating just above the
+    /// start/stop button. It lets taps through to what lies beneath; the error disappears with the
+    /// next good status, the hint once the cabin was checked at the panel.
+    private func floatingNote(_ text: String) -> some View {
+        let isCabinCheck = text == StatusPresenter.cabinCheckText
+        return Label(text, systemImage: isCabinCheck ? "door.left.hand.open" : "exclamationmark.triangle.fill")
             .font(.footnote.weight(.medium))
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
-            .glassEffect(.regular.tint(.red.opacity(0.45)), in: .rect(cornerRadius: 16))
+            .glassEffect(.regular.tint((isCabinCheck ? Color.orange : .red).opacity(0.45)), in: .rect(cornerRadius: 16))
             .allowsHitTesting(false)
     }
 

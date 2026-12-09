@@ -5,7 +5,7 @@ import SaunaKit
 /// resources are not part of the app) and a `BridgeAPI` fake that never touches the network.
 enum PreviewData {
     enum Scenario {
-        case off, heating, ready, offline, stale, bridgeError
+        case off, heating, ready, offline, stale, bridgeError, cabinCheck
     }
 
     // MARK: statuses
@@ -47,6 +47,10 @@ enum PreviewData {
             s.updatedAt = now.addingTimeInterval(-15 * 60)
         case .bridgeError:
             s.bridgeStatus = "klafs_login_failed"
+        case .cabinCheck:
+            s = decode(StatusDTO.self, statusOffJSON)
+            s.updatedAt = now
+            s.cabinCheckRequired = true
         }
         return s
     }
@@ -232,7 +236,13 @@ actor PreviewBridge: BridgeAPI {
         StartChallenge(challengeID: "preview", expiresAt: .now.addingTimeInterval(60))
     }
     func start(challengeID: String, method: StartMethod, at: String?) async throws -> StatusDTO {
-        try reply { status in
+        // like the bridge: Klafs refuses the start until the cabin was checked at the panel again
+        if current.cabinCheckRequired == true {
+            throw ClientError.bridge(BridgeError(
+                code: "cabin_check_required",
+                detail: "Fernstart gesperrt: Die Freigabe der Sauna ist abgelaufen. Am Bedienteil „Kabinenkontrolle“ antippen, dann innerhalb von 30 Minuten die Saunatür öffnen, den Ofen prüfen und die Tür wieder schließen."))
+        }
+        return try reply { status in
             if let at {
                 status.state = .scheduled
                 status.scheduledStart = at

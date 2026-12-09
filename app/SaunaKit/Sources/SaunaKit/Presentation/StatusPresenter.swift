@@ -68,6 +68,18 @@ public struct StatusPresenter: Sendable {
         }
     }
 
+    /// Klafs refuses remote starts until someone checks the cabin at the panel again. Shown while a
+    /// start is possible or pending; once the sauna runs, or cannot be reached at all, it does not matter.
+    public var cabinCheckBanner: String? {
+        guard status.cabinCheckRequired == true, status.state == .off || status.state == .scheduled else {
+            return nil
+        }
+        return Self.cabinCheckText
+    }
+
+    public static let cabinCheckText =
+        "Fernstart gesperrt: am Bedienteil „Kabinenkontrolle“ antippen, Tür öffnen und schließen."
+
     public var ringFraction: Double {
         Self.fraction(current: status.currentTemperature, target: status.targetTemperature, mode: status.mode)
     }

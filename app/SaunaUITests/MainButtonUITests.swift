@@ -35,6 +35,26 @@ final class MainButtonUITests: XCTestCase {
         }
     }
 
+    /// The cabin-check hint floats above the start button; the layout beneath must not move.
+    func testCabinCheckHintKeepsTheTilesAboveTheButton() {
+        cabinCheckFits(extraArguments: [])
+    }
+
+    func testCabinCheckHintKeepsTheTilesAboveTheButtonWithLargeText() {
+        cabinCheckFits(extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXL"])
+    }
+
+    private func cabinCheckFits(extraArguments: [String]) {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo-cabin-check"] + extraArguments
+        app.launch()
+        let start = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Starten'")).firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Kabinenkontrolle'")).firstMatch.exists)
+        let light = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Licht'")).firstMatch
+        XCTAssertLessThanOrEqual(light.frame.maxY, start.frame.minY, "the hint pushed the tiles beneath the floating button")
+    }
+
     /// Large text pushes the tiles beneath the floating button: the tap must still be the button's.
     func testStopReachesTheButtonWhenTilesAreBeneathIt() {
         stopReachesTheButton(extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])

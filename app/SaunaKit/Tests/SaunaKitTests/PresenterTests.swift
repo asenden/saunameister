@@ -196,3 +196,32 @@ import Testing
     }
     #expect(!StatusPresenter.acceptsCommands(nil))
 }
+
+@Test func cabinCheckHintOnlyWhereAStartIsPossible() throws {
+    var s = try statusFixture()
+    let berlin = TimeZone(identifier: "Europe/Berlin")!
+    func hint() -> String? { StatusPresenter(status: s, now: .now, timeZone: berlin).cabinCheckBanner }
+
+    s.state = .off
+    s.cabinCheckRequired = true
+    #expect(hint()?.contains("Kabinenkontrolle") == true)
+    s.state = .scheduled
+    #expect(hint() != nil, "a scheduled start would fail as well")
+    for state: SaunaState in [.heating, .ready, .offline] {
+        s.state = state
+        #expect(hint() == nil, "state \(state)")
+    }
+    s.state = .off
+    s.cabinCheckRequired = false
+    #expect(hint() == nil)
+    s.cabinCheckRequired = nil
+    #expect(hint() == nil, "an older bridge does not send the field")
+}
+
+@Test func cabinCheckFieldIsDecodedAndOptional() throws {
+    #expect(try statusFixture().cabinCheckRequired == nil)
+    var json = try JSONSerialization.jsonObject(with: fixture("status_heating")) as! [String: Any]
+    json["cabin_check_required"] = true
+    let s = try JSONDecoder.bridge.decode(StatusDTO.self, from: JSONSerialization.data(withJSONObject: json))
+    #expect(s.cabinCheckRequired == true)
+}

@@ -59,6 +59,9 @@ public struct StatusDTO: Codable, Sendable, Equatable {
     public var forecastReadyAt: Date?
     public var updatedAt: Date?
     public var bridgeStatus: String
+    /// Klafs' remote-start release from the panel ("Kabinenkontrolle") has run out.
+    /// Missing from bridges before 2026-12-09, hence optional.
+    public var cabinCheckRequired: Bool?
 
     public init(
         mode: Mode, state: SaunaState, connected: Bool = true,
@@ -70,7 +73,7 @@ public struct StatusDTO: Codable, Sendable, Equatable {
         light: LightState = LightState(on: false, brightness: 10),
         sunset: LightState = LightState(on: false, brightness: 10),
         session: SessionRef? = nil, forecastReadyAt: Date? = nil, updatedAt: Date? = nil,
-        bridgeStatus: String = "ok"
+        bridgeStatus: String = "ok", cabinCheckRequired: Bool? = nil
     ) {
         self.mode = mode
         self.state = state
@@ -90,6 +93,7 @@ public struct StatusDTO: Codable, Sendable, Equatable {
         self.forecastReadyAt = forecastReadyAt
         self.updatedAt = updatedAt
         self.bridgeStatus = bridgeStatus
+        self.cabinCheckRequired = cabinCheckRequired
     }
 
     enum CodingKeys: String, CodingKey {
@@ -105,6 +109,7 @@ public struct StatusDTO: Codable, Sendable, Equatable {
         case forecastReadyAt = "forecast_ready_at"
         case updatedAt = "updated_at"
         case bridgeStatus = "bridge_status"
+        case cabinCheckRequired = "cabin_check_required"
     }
 }
 

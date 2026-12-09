@@ -10,6 +10,7 @@ struct SaunaApp: App {
         if arguments.contains("-demo-off") { return PreviewData.environment(paired: true, scenario: .off) }
         if arguments.contains("-demo-heating") { return PreviewData.environment(paired: true) }
         if arguments.contains("-demo-offline") { return PreviewData.environment(paired: true, scenario: .offline) }
+        if arguments.contains("-demo-cabin-check") { return PreviewData.environment(paired: true, scenario: .cabinCheck) }
         if UserDefaults.standard.integer(forKey: "demo-session") > 0 {
             let environment = PreviewData.environment(paired: true, scenario: .off)
             environment.selectedTab = .history
