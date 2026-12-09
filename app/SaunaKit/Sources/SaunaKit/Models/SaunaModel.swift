@@ -118,6 +118,10 @@ public final class SaunaModel {
         await send { try await $0.setLight(which, on: state.on, brightness: brightness) }
     }
 
+    /// Shown when Klafs rejects a command because the cabin is not connected to it.
+    public static let offlineRejection =
+        "Die Sauna ist nicht mit Klafs verbunden – der Befehl kam nicht an. Bitte direkt am Bedienteil bedienen."
+
     /// Never waits for, or depends on, any other request and ignores error state.
     public func stop() async {
         cancelPendingTarget()
@@ -196,7 +200,8 @@ public final class SaunaModel {
             needsPairing = true
             cancelPendingTarget()
         case .bridge(let e):
-            error = e.detail
+            // Klafs' own text for an unreachable cabin ("Gerät/Sauna nicht verbunden") says too little
+            error = e.code == "klafs_rejected" && status?.state == .offline ? Self.offlineRejection : e.detail
         case .unreachable:
             isStale = true
             error = "Dienst nicht erreichbar"   // never the raw transport text (may be proxy HTML)

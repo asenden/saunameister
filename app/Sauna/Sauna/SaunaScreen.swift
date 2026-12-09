@@ -8,6 +8,10 @@ struct SaunaScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     /// Larger text (Dynamic Type) makes everything around the ring taller.
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
+    // Phone layout, measured: the ring gets the height the other parts leave over.
+    @State private var phoneContentHeight: CGFloat = 0
+    @State private var phoneRingHeight: CGFloat = 0
+    @State private var floatingButtonHeight: CGFloat = 0
 
     private var model: SaunaModel { session.sauna }
     private var theme: ModeTheme { ModeTheme(model.status?.mode) }
@@ -30,12 +34,13 @@ struct SaunaScreen: View {
                     if geometry.size.width > 700 {
                         HStack(alignment: .top, spacing: 40) {
                             VStack(spacing: 24) {
-                                header(presenter, showsTitle: true)
+                                header(presenter, showsTitle: true, showsCommandError: true)
                                 ring(presenter)
                             }
                             .frame(maxWidth: .infinity)
                             VStack(spacing: 24) {
                                 ModeBar(model: model)
+                                    .commandsEnabled(acceptsCommands)
                                 controls
                                 mainButton
                             }
@@ -45,13 +50,16 @@ struct SaunaScreen: View {
                         .padding(32)
                     } else {
                         VStack(spacing: 16) {
-                            header(presenter, showsTitle: false)
+                            header(presenter, showsTitle: false, showsCommandError: false)
                             ModeBar(model: model)
+                                .commandsEnabled(acceptsCommands)
                             ring(presenter, maxSide: phoneRingSide(height: geometry.size.height))
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { phoneRingHeight = $0 }
                             controls
                         }
                         .padding(.horizontal, 20)
                         .padding(.vertical, 12)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { phoneContentHeight = $0 }
                     }
                 }
                 .scrollIndicators(.hidden)
@@ -61,8 +69,20 @@ struct SaunaScreen: View {
                         mainButton
                             .padding(.horizontal, 20)
                             .padding(.vertical, 10)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { floatingButtonHeight = $0 }
                     }
                 }
+                .overlay(alignment: .bottom) {
+                    // phone: next to the finger, just above start/stop, and on top of the layout,
+                    // so it never pushes the tiles beneath the button
+                    if geometry.size.width <= 700, let error = model.error {
+                        commandError(error)
+                            .padding(.horizontal, 20)
+                            .padding(.bottom, floatingButtonHeight)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(.easeInOut(duration: 0.2), value: model.error)
             }
         }
         .background(theme.background)
@@ -80,14 +100,21 @@ struct SaunaScreen: View {
 
     /// Phone: everything above the floating start/stop button has to fit without scrolling, so the
     /// ring gets what the other parts leave over (iPhone Duo and SE are much shorter than a Pro Max).
+    /// The other parts are measured, so a banner (e.g. "offline") shrinks the ring instead of pushing
+    /// the tiles beneath the floating button; before the first measurement an estimate stands in.
     private func phoneRingSide(height: CGFloat) -> CGFloat {
-        let hasLevels = model.status.map { $0.mode != .sauna } ?? false
-        // status row, mode bar, tiles, floating button, gaps and padding
-        let others: CGFloat = (36 + 50 + 110 + 80 + (hasLevels ? 96 : 0)) * textScale + 3 * 16 + 24
-        return min(360, max(200, height - others))
+        let others: CGFloat
+        if phoneContentHeight > 0, phoneRingHeight > 0, floatingButtonHeight > 0 {
+            others = phoneContentHeight - phoneRingHeight + floatingButtonHeight
+        } else {
+            let hasLevels = model.status.map { $0.mode != .sauna } ?? false
+            // status row, mode bar, tiles, floating button, gaps and padding
+            others = (36 + 50 + 110 + 80 + (hasLevels ? 96 : 0)) * textScale + 3 * 16 + 24
+        }
+        return min(360, max(160, height - others))
     }
 
-    private func header(_ presenter: StatusPresenter?, showsTitle: Bool) -> some View {
+    private func header(_ presenter: StatusPresenter?, showsTitle: Bool, showsCommandError: Bool) -> some View {
         VStack(spacing: 10) {
             if showsTitle {
                 // on phones the mode bar right below already names the mode
@@ -110,22 +137,37 @@ struct SaunaScreen: View {
                     ProgressView().controlSize(.small)
                 }
             }
-            ForEach(banners(presenter), id: \.self) { text in
-                Label(text, systemImage: "exclamationmark.triangle.fill")
-                    .font(.footnote.weight(.medium))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                    .glassEffect(.regular.tint(.red.opacity(0.3)), in: .rect(cornerRadius: 16))
+            ForEach(banners(presenter, includesCommandError: showsCommandError), id: \.self) { text in
+                banner(text)
             }
         }
         .frame(maxWidth: .infinity)
     }
 
-    private func banners(_ presenter: StatusPresenter?) -> [String] {
+    private func banners(_ presenter: StatusPresenter?, includesCommandError: Bool) -> [String] {
         var texts: [String] = []
         if let banner = presenter?.bridgeBanner { texts.append(banner) }
-        if let error = model.error, !texts.contains(error) { texts.append(error) }
+        if includesCommandError, let error = model.error, !texts.contains(error) { texts.append(error) }
         return texts
+    }
+
+    private func banner(_ text: String) -> some View {
+        Label(text, systemImage: "exclamationmark.triangle.fill")
+            .font(.footnote.weight(.medium))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .glassEffect(.regular.tint(.red.opacity(0.3)), in: .rect(cornerRadius: 16))
+    }
+
+    /// Phone: the answer to the last command, floating just above the start/stop button.
+    /// It lets taps through to what lies beneath and disappears with the next good status.
+    private func commandError(_ text: String) -> some View {
+        Label(text, systemImage: "exclamationmark.triangle.fill")
+            .font(.footnote.weight(.medium))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .glassEffect(.regular.tint(.red.opacity(0.45)), in: .rect(cornerRadius: 16))
+            .allowsHitTesting(false)
     }
 
     private func ring(_ presenter: StatusPresenter?, maxSide: CGFloat = 360) -> some View {
@@ -137,6 +179,7 @@ struct SaunaScreen: View {
             onStep: { model.adjustTarget(by: $0) }
         )
         .frame(maxWidth: maxSide)
+        .commandsEnabled(acceptsCommands)
     }
 
     private var controls: some View {
@@ -150,6 +193,7 @@ struct SaunaScreen: View {
             }
             ControlTiles(model: model, accent: theme.accent)
         }
+        .commandsEnabled(acceptsCommands)
     }
 
     private var mainButton: some View {
@@ -162,9 +206,23 @@ struct SaunaScreen: View {
         )
     }
 
+    /// Offline (or unknown) only the main button works: Klafs cannot reach the cabin.
+    private var acceptsCommands: Bool {
+        StatusPresenter.acceptsCommands(model.status?.state)
+    }
+
     /// Start only when the sauna is definitely off; otherwise (also offline or unknown) the main button stops.
     private var isOn: Bool {
         !StatusPresenter.offersStart(model.status?.state)
+    }
+}
+
+private extension View {
+    /// Dimmed and untouchable while the sauna cannot take commands (taps and glass highlights included).
+    func commandsEnabled(_ enabled: Bool) -> some View {
+        self.allowsHitTesting(enabled)
+            .opacity(enabled ? 1 : 0.4)
+            .accessibilityHint(enabled ? "" : "Nicht verfügbar, solange die Sauna offline ist")
     }
 }
 

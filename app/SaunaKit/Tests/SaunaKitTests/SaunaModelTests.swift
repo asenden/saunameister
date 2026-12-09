@@ -290,3 +290,17 @@ private func waitUntil(_ condition: @Sendable () -> Bool) async {
     #expect(preloaded.error == nil)
     #expect(preloaded.isStale)
 }
+
+@MainActor @Test func rejectedCommandWhileOfflineSaysWhy() async throws {
+    let api = FakeBridge(status: try saunaStatus(.offline)); let rig = Rig(api); let m = rig.model
+    await m.refresh()
+    api.failNext("stop", .bridge(.init(code: "klafs_rejected", detail: "Klafs hat den Befehl abgelehnt: Gerät/Sauna nicht verbunden")))
+    await m.stop()
+    #expect(m.error == SaunaModel.offlineRejection)
+    // online, Klafs' own reason stays
+    api.status = try saunaStatus(.heating)
+    await m.refresh()
+    api.failNext("stop", .bridge(.init(code: "klafs_rejected", detail: "Klafs hat den Befehl abgelehnt: Tür offen")))
+    await m.stop()
+    #expect(m.error == "Klafs hat den Befehl abgelehnt: Tür offen")
+}

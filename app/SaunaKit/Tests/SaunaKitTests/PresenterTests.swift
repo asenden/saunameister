@@ -188,3 +188,11 @@ import Testing
         #expect(StatusPresenter.liveLines(c, now: now, tz: berlin).title == "Infrarot · offline")
     }
 }
+
+@Test func onlyStopIsOfferedWhileOffline() {
+    #expect(!StatusPresenter.acceptsCommands(.offline))
+    for state: SaunaState? in [.off, .heating, .ready, .scheduled] {
+        #expect(StatusPresenter.acceptsCommands(state), "state \(String(describing: state))")
+    }
+    #expect(!StatusPresenter.acceptsCommands(nil))
+}

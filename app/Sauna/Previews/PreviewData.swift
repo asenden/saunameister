@@ -34,9 +34,13 @@ enum PreviewData {
             s.light = LightState(on: true, brightness: 7)
             s.session?.readyAt = now.addingTimeInterval(-12 * 60)
         case .offline:
+            // as seen live: an offline Sanarium still reporting its last temperature
+            s.mode = .sanarium
             s.state = .offline
             s.connected = false
-            s.currentTemperature = nil
+            s.currentTemperature = 47
+            s.targetTemperature = 55
+            s.humLevel = 3
             s.forecastReadyAt = nil
             s.session = nil
         case .stale:
@@ -216,7 +220,12 @@ actor PreviewBridge: BridgeAPI {
         }
     }
     func stop() async throws -> StatusDTO {
-        try reply { $0.state = .off; $0.session = nil; $0.forecastReadyAt = nil; $0.remainingMinutes = nil; $0.scheduledStart = nil }
+        // like Klafs: an offline cabin cannot be reached
+        if current.state == .offline {
+            throw ClientError.bridge(BridgeError(
+                code: "klafs_rejected", detail: "Klafs hat den Befehl abgelehnt: Gerät/Sauna nicht verbunden"))
+        }
+        return try reply { $0.state = .off; $0.session = nil; $0.forecastReadyAt = nil; $0.remainingMinutes = nil; $0.scheduledStart = nil }
     }
 
     func startChallenge() async throws -> StartChallenge {

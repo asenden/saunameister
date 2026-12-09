@@ -92,6 +92,19 @@ targets:
         SKIP_INSTALL: YES
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Config/SaunaWidgets-Info.plist
+  SaunaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - SaunaUITests
+    dependencies:
+      - target: Sauna
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.jb23.sauna.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Sauna
 schemes:
   Sauna:
     build:
@@ -99,3 +112,6 @@ schemes:
         Sauna: all
     run:
       config: Debug
+    test:
+      targets:
+        - SaunaUITests

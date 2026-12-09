@@ -19,6 +19,12 @@ public struct StatusPresenter: Sendable {
         state == .off
     }
 
+    /// Light, bathing time, levels, target and mode only reach a sauna Klafs is connected to
+    /// (and one whose state is known). Stop is always offered.
+    public static func acceptsCommands(_ state: SaunaState?) -> Bool {
+        state != nil && state != .offline
+    }
+
     public var chip: String {
         switch status.state {
         case .off: status.connected ? "Aus · online" : "Aus · offline"
