@@ -78,6 +78,9 @@ class _Sent:
     at: datetime
 
 
+TEST_ALERT = ("Test vom Saunameister", "Mitteilungen kommen an. 👍")
+
+
 def _unix(dt: datetime | None) -> int | None:
     return int(dt.timestamp()) if dt is not None else None
 
@@ -199,6 +202,22 @@ class Dispatcher:
 
     async def alert(self, kind: str, **fmt: Any) -> None:
         await self._alert(kind, self._devices(), **fmt)
+
+    async def send_test(self) -> list[tuple[DeviceRow, ApnsResult | None]]:
+        """A test alert to every active device, one result per device (None: no push token).
+
+        Leaves the store alone: it runs from the CLI beside the server, which clears dead
+        tokens itself on its next push.
+        """
+        title, body = TEST_ALERT
+        payload = {"aps": {"alert": {"title": title, "body": body}, "sound": "default"}}
+        results: list[tuple[DeviceRow, ApnsResult | None]] = []
+        for d in self._devices():
+            result = None
+            if d.apns_token:
+                result = await self._apns.send(d.apns_token, payload, push_type="alert", priority=10)
+            results.append((d, result))
+        return results
 
     async def refresh_device_push(self, device_id: int) -> None:
         if self._last is None:

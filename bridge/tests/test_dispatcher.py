@@ -430,3 +430,24 @@ async def test_malformed_stored_token_is_cleared(dispatcher, store, mock_apns):
     await dispatcher.alert("start_failed")
     assert store.list_devices()[0].apns_token is None
     assert not mock_apns.calls
+
+
+# --- test push -----------------------------------------------------------------------
+
+
+async def test_test_push_alerts_every_active_device_with_a_token(dispatcher, store, sent):
+    with_token = paired(store, apns_token=A1)
+    without_token = paired(store)
+    revoked = paired(store, apns_token=A2)
+    store.revoke_device(revoked)
+
+    results = await dispatcher.send_test()
+
+    assert [(d.id, r.status if r else None) for d, r in results] == [
+        (with_token, 200), (without_token, None),
+    ]
+    alert = sent.only(A1)
+    assert alert.payload["aps"]["alert"] == {
+        "title": "Test vom Saunameister", "body": "Mitteilungen kommen an. 👍",
+    }
+    assert sent.count(A2) == 0

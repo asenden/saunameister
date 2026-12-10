@@ -178,12 +178,45 @@ def _probe() -> int:
     return asyncio.run(_probe_async())
 
 
+async def _test_push_async() -> int:
+    """Sends a test alert to every paired device; never talks to Klafs."""
+    settings = load_settings()
+    clock = SystemClock()
+    apns = ApnsClient(settings, clock)
+    if not apns.enabled:
+        await apns.aclose()
+        print("Push ist aus: APNS_KEY_PATH/APNS_KEY_ID fehlen.", file=sys.stderr)
+        return 1
+    store = Store(settings.db_path)
+    try:
+        results = await Dispatcher(store, apns, settings, clock).send_test()
+    finally:
+        await apns.aclose()
+        store.close()
+    delivered = 0
+    for device, result in results:
+        if result is None:
+            outcome = "kein Push-Token (App auf dem Gerät einmal öffnen)"
+        elif result.status == 200:
+            outcome = "zugestellt"
+            delivered += 1
+        elif result.status == 0:
+            outcome = f"nicht gesendet ({result.reason})"
+        else:
+            outcome = f"von Apple abgelehnt ({result.status} {result.reason})"
+        print(f"{device.name} ({device.person}): {outcome}")
+    if not results:
+        print("Keine gekoppelten Geräte.")
+    return 0 if delivered else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="sauna_bridge")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("pair", help="Create a one-time pairing code for a new device")
     sub.add_parser("serve", help="Run the HTTP API on port 8080")
     sub.add_parser("probe", help="Read-only check: one Klafs login, status and programs")
+    sub.add_parser("test-push", help="Send a test notification to every paired device")
     args = parser.parse_args(argv)
     try:
         if args.command == "pair":
@@ -192,6 +225,8 @@ def main(argv: list[str] | None = None) -> int:
             return _serve()
         if args.command == "probe":
             return _probe()
+        if args.command == "test-push":
+            return asyncio.run(_test_push_async())
     except ConfigError as e:
         print(f"Konfigurationsfehler: {e}", file=sys.stderr)
         return 2

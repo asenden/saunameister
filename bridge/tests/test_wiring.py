@@ -176,3 +176,30 @@ def test_probe_stops_after_failed_login(probe_env, mock_klafs, capsys):
     assert mock_klafs.login_posts == 1
     assert _posted_paths(mock_klafs) == ["/Account/Login"]
     assert mock_klafs.requests == []  # no GetData, no page, no command
+
+
+# --- test-push ------------------------------------------------------------------------
+
+
+def test_test_push_reports_each_device(probe_env, monkeypatch, apns_key_file, mock_apns, capsys):  # noqa: F811
+    from sauna_bridge.store import Store
+    from tests.apns_fixtures import paired
+
+    monkeypatch.setenv("APNS_KEY_PATH", str(apns_key_file))
+    monkeypatch.setenv("APNS_KEY_ID", "TESTKEY123")
+    import os
+    store = Store(os.environ["DB_PATH"])
+    paired(store, apns_token="ab" * 32)
+    paired(store)
+    store.close()
+
+    assert main(["test-push"]) == 0
+
+    out = capsys.readouterr().out
+    assert "zugestellt" in out and "kein Push-Token" in out
+    assert len(mock_apns.calls) == 1
+
+
+def test_test_push_without_key_says_so(probe_env, capsys):
+    assert main(["test-push"]) == 1
+    assert "APNS_KEY_ID" in capsys.readouterr().err
