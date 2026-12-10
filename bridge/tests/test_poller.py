@@ -254,6 +254,49 @@ async def test_unreachable_and_recovery_logged_on_transition_only(poller, fake_c
         await poller.poll_once()
         await poller.poll_once()
     assert _poller_logs(caplog) == [
+        (logging.INFO, "Sauna ist mit Klafs verbunden."),
         (logging.WARNING, "Klafs-Server nicht erreichbar (down) – neuer Versuch mit Wartezeit."),
         (logging.INFO, "Verbindung zu Klafs wieder in Ordnung."),
+    ]
+
+
+async def test_cabin_connection_logged_at_start_and_on_change(poller, fake_client, fake_clock, caplog):
+    with caplog.at_level(logging.INFO, logger="sauna_bridge.poller"):
+        fake_client.statuses = [st("off", 20), st("offline", None), st("offline", None), st("off", 20)]
+        await poller.poll_once()
+        await poller.poll_once()
+        fake_clock.advance(2 * 3600 + 5 * 60 + 30)
+        await poller.poll_once()
+        await poller.poll_once()
+    assert _poller_logs(caplog) == [
+        (logging.INFO, "Sauna ist mit Klafs verbunden."),
+        (logging.WARNING, "Sauna ist offline: nicht mehr mit Klafs verbunden."),
+        (logging.INFO, "Sauna ist wieder mit Klafs verbunden (war 2 h 05 min offline)."),
+    ]
+
+
+async def test_offline_at_start_is_logged_and_its_end_timed(poller, fake_client, fake_clock, caplog):
+    with caplog.at_level(logging.INFO, logger="sauna_bridge.poller"):
+        fake_client.statuses = [st("offline", None), st("off", 20)]
+        await poller.poll_once()
+        fake_clock.advance(7 * 60)
+        await poller.poll_once()
+    assert _poller_logs(caplog) == [
+        (logging.INFO, "Sauna ist offline (nicht mit Klafs verbunden)."),
+        (logging.INFO, "Sauna ist wieder mit Klafs verbunden (war 7 min offline)."),
+    ]
+
+
+async def test_cabin_check_expiry_and_renewal_logged_once(poller, fake_client, caplog):
+    with caplog.at_level(logging.INFO, logger="sauna_bridge.poller"):
+        fake_client.statuses = [
+            st("off", 20), st("off", 20, cabin_check_expired=True),
+            st("off", 20, cabin_check_expired=True), st("off", 20),
+        ]
+        for _ in range(4):
+            await poller.poll_once()
+    assert _poller_logs(caplog)[1:] == [
+        (logging.WARNING, "Kabinenkontrolle abgelaufen: Fernstart gesperrt, bis sie am Bedienteil"
+                          " erneuert wird."),
+        (logging.INFO, "Kabinenkontrolle erneuert: Fernstart wieder möglich."),
     ]

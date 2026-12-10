@@ -48,6 +48,12 @@ def _log_transition(new: BridgeStatus, reason: str) -> None:
             log.info("Verbindung zu Klafs wieder in Ordnung.")
 
 
+def _duration(delta: timedelta) -> str:
+    """timedelta → "2 h 05 min" / "7 min" (seconds dropped)."""
+    minutes = int(delta.total_seconds()) // 60
+    return f"{minutes // 60} h {minutes % 60:02d} min" if minutes >= 60 else f"{minutes} min"
+
+
 class Poller:
     def __init__(
         self,
@@ -77,6 +83,8 @@ class Poller:
         # last poll that saw the sauna active / scheduled; never reset by a later "off"
         self.active_seen_at: datetime | None = None
         self.scheduled_seen_at: datetime | None = None
+        # when the cabin last went offline (for the log)
+        self._offline_since: datetime | None = None
 
     async def poll_once(self, started_by: int | None = None) -> SaunaStatus | None:
         async with self._poll_lock:
@@ -95,6 +103,7 @@ class Poller:
 
         self._backoff_index = -1
         now = self._clock.now()
+        self._log_cabin(self.latest, status, now)
         self.latest, self.latest_at = status, now
         if status.is_active:
             self.active_seen_at = now
@@ -108,6 +117,30 @@ class Poller:
         except Exception:
             log.exception("on_status callback failed")
         return status
+
+    def _log_cabin(self, previous: SaunaStatus | None, status: SaunaStatus, now: datetime) -> None:
+        """Logs whether the cabin is connected to Klafs and whether its remote-start release
+        (cabin check) ran out: the state after a start, then each change once."""
+        if previous is None:
+            log.info("Sauna ist %s.", "mit Klafs verbunden" if status.connected
+                     else "offline (nicht mit Klafs verbunden)")
+            if not status.connected:
+                self._offline_since = now
+        elif previous.connected and not status.connected:
+            self._offline_since = now
+            log.warning("Sauna ist offline: nicht mehr mit Klafs verbunden.")
+        elif not previous.connected and status.connected:
+            since = self._offline_since
+            self._offline_since = None
+            log.info("Sauna ist wieder mit Klafs verbunden%s.",
+                     f" (war {_duration(now - since)} offline)" if since else "")
+
+        was_expired = previous is not None and previous.cabin_check_expired
+        if status.cabin_check_expired and not was_expired:
+            log.warning("Kabinenkontrolle abgelaufen: Fernstart gesperrt, bis sie am Bedienteil"
+                        " erneuert wird.")
+        elif was_expired and not status.cabin_check_expired:
+            log.info("Kabinenkontrolle erneuert: Fernstart wieder möglich.")
 
     def _compute_forecast(self, status: SaunaStatus, now: datetime) -> datetime | None:
         if status.state is not SaunaState.HEATING:
