@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from dataclasses import dataclass
@@ -30,6 +31,10 @@ _HOSTS = {
 PUSH_TOKEN_RE = re.compile(r"[0-9a-fA-F]{32,200}")
 JWT_REUSE = timedelta(minutes=50)
 TIMEOUT_SECONDS = 10.0
+# Hard upper bound for one send. httpcore's HTTP/2 can wait forever without its own
+# timeouts firing (concurrent requests on a fresh connection hung the NAS poller for
+# hours), so the client's timeouts alone are not enough.
+SEND_DEADLINE_SECONDS = 20.0
 
 
 @dataclass
@@ -57,6 +62,8 @@ class ApnsClient:
         self._key: ec.EllipticCurvePrivateKey | None = None
         self._jwt: str | None = None
         self._jwt_at: datetime | None = None
+        # one request at a time: concurrent HTTP/2 streams are what hangs (see above)
+        self._send_lock = asyncio.Lock()
 
     @property
     def enabled(self) -> bool:
@@ -118,7 +125,14 @@ class ApnsClient:
             "apns-topic": topic,
         }
         try:
-            resp = await self._http.post(url, json=payload, headers=headers)
+            async with self._send_lock, asyncio.timeout(SEND_DEADLINE_SECONDS):
+                resp = await self._http.post(url, json=payload, headers=headers)
+        except TimeoutError:
+            log.warning(
+                "APNs %s push to %s gave up after %.0f s", push_type, _short(token),
+                SEND_DEADLINE_SECONDS,
+            )
+            return ApnsResult(0, "network_error")
         except Exception as e:
             log.warning("APNs %s push to %s failed: %r", push_type, _short(token), e)
             return ApnsResult(0, "network_error")

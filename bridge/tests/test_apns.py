@@ -1,3 +1,4 @@
+import asyncio
 import dataclasses
 import logging
 
@@ -139,3 +140,40 @@ async def test_malformed_token_is_refused_without_http_call(apns, mock_apns, cap
     assert any(r.name == "sauna_bridge.notify" for r in caplog.records)
     for token in ("aB" * 16, "f" * 200):
         assert (await apns.send(token, {"aps": {}}, push_type="alert", priority=10)).status == 200
+
+
+async def test_send_that_never_returns_gives_up(apns, mock_apns, monkeypatch, caplog):
+    # httpcore's HTTP/2 can wait forever without its own timeouts firing (seen on the NAS
+    # with concurrent sends on a fresh connection): send must still come back
+    monkeypatch.setattr("sauna_bridge.notify.apns.SEND_DEADLINE_SECONDS", 0.05)
+    forever = asyncio.Event()
+
+    async def hang(request):
+        await forever.wait()
+
+    mock_apns.routes["apns"].mock(side_effect=hang)
+    with caplog.at_level(logging.WARNING, logger="sauna_bridge.notify"):
+        res = await asyncio.wait_for(
+            apns.send(TOK, {"aps": {}}, push_type="background", priority=5), 2
+        )
+    assert res == ApnsResult(0, "network_error")
+    assert any("gave up" in r.getMessage() for r in caplog.records)
+
+
+async def test_concurrent_sends_go_out_one_at_a_time(apns, mock_apns):
+    in_flight = peak = 0
+
+    async def slow(request):
+        nonlocal in_flight, peak
+        in_flight += 1
+        peak = max(peak, in_flight)
+        await asyncio.sleep(0.01)
+        in_flight -= 1
+        return httpx.Response(200)
+
+    mock_apns.routes["apns"].mock(side_effect=slow)
+    results = await asyncio.gather(
+        *(apns.send(TOK, {"aps": {}}, push_type="background", priority=5) for _ in range(3))
+    )
+    assert [r.status for r in results] == [200, 200, 200]
+    assert peak == 1

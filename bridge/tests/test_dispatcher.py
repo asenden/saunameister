@@ -278,7 +278,7 @@ async def test_failed_update_is_retried_next_poll(dispatcher, store, mock_apns, 
     assert sent.count(ACT) == 2
 
 
-async def test_sends_go_out_concurrently(dispatcher, store, mock_apns):
+async def test_alert_reaches_every_device_one_at_a_time(dispatcher, store, mock_apns):
     in_flight = 0
     peak = 0
 
@@ -294,7 +294,8 @@ async def test_sends_go_out_concurrently(dispatcher, store, mock_apns):
     for i in range(3):
         paired(store, apns_token=tok(f"A{i}"))
     await dispatcher.alert("start_failed")
-    assert peak == 3
+    # parallel HTTP/2 streams hung the bridge on the NAS: APNs sends are serialized
+    assert peak == 1 and len(mock_apns.calls) == 3
 
 
 # --- widget refresh ------------------------------------------------------------------
