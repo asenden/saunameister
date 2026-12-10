@@ -7,6 +7,7 @@ import Foundation
 /// a newer one before its turn is not sent at all. A token equal to the last one the bridge
 /// *accepted* for its kind is not sent again; a failed send (including `.unauthorized`, which the
 /// screens handle by returning to pairing) is not remembered, so the next delivery retries.
+/// `enteredForeground()` lifts that for the APNs token, so each return to the app hands it over again.
 /// One instance per paired device: a new pairing starts with a new instance.
 public actor PushTokenSync {
     private enum Kind: Hashable {
@@ -23,6 +24,13 @@ public actor PushTokenSync {
 
     public init(api: any BridgeAPI) {
         self.api = api
+    }
+
+    /// The app came back to the foreground: the next APNs token goes out again even if the bridge
+    /// accepted it before, since the bridge may have dropped it meanwhile (Apple rejected it, the
+    /// store was reset). The ActivityKit tokens keep their dedupe: they change with each activity.
+    public func enteredForeground() {
+        accepted[.apns] = nil
     }
 
     public func apnsToken(_ data: Data) async { await upload(.apns, data) }

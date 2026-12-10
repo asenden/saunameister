@@ -14,7 +14,21 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     ) -> Bool {
         // Also on background launches (push-to-start, silent push): the tokens must keep flowing.
         connect(requestingAuthorization: application.applicationState != .background)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(willEnterForeground),
+            name: UIApplication.willEnterForegroundNotification, object: nil)
         return true
+    }
+
+    /// Back from the background: hand the APNs token to the bridge again (it may have dropped it,
+    /// say after Apple rejected an old token). iOS answers the registration with the same token
+    /// through `didRegisterForRemoteNotificationsWithDeviceToken`.
+    @objc private func willEnterForeground() {
+        guard let sync = tokenSync else { return }
+        Task { @MainActor in
+            await sync.enteredForeground()
+            UIApplication.shared.registerForRemoteNotifications()
+        }
     }
 
     /// The paired device changed (pairing, re-pairing, unpairing).

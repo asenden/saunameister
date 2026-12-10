@@ -20,6 +20,16 @@ import Testing
         #expect(api.pushUpdates == [.init(activityToken: "0fa0"), .init(activityToken: "10"), .init(apnsToken: "10")])
     }
 
+    @Test func apnsTokenIsSentAgainAfterReturningToTheForeground() async {
+        // the bridge may have dropped it meanwhile (Apple rejected it, the NAS was reset):
+        // each return to the foreground hands it over again; other kinds stay deduped
+        let api = FakeBridge(); let s = PushTokenSync(api: api)
+        await s.apnsToken(Data([0xAB])); await s.activityToken(Data([0x0F]))
+        await s.enteredForeground()
+        await s.apnsToken(Data([0xAB])); await s.activityToken(Data([0x0F]))
+        #expect(api.pushUpdates == [.init(apnsToken: "ab"), .init(activityToken: "0f"), .init(apnsToken: "ab")])
+    }
+
     @Test(arguments: [ClientError.unauthorized, .unreachable("offline")])
     func failedSendIsRetried(_ error: ClientError) async {
         let api = FakeBridge(); let s = PushTokenSync(api: api)
