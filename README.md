@@ -5,6 +5,32 @@ der die Sauna für die App beobachtet und steuert.
 
 Die App ist ein privates Projekt und nicht von Klafs.
 
+<table>
+  <tr>
+    <td><img src="docs/screenshots/sauna-heizt.png" width="250" alt="Sauna heizt auf"></td>
+    <td><img src="docs/screenshots/sauna-aus.png" width="250" alt="Sauna aus, Infrarot gewählt"></td>
+    <td><img src="docs/screenshots/verlauf.png" width="250" alt="Verlauf der Saunagänge"></td>
+  </tr>
+  <tr>
+    <td align="center">Aufheizen mit Zieltemperatur</td>
+    <td align="center">Start mit Face ID</td>
+    <td align="center">Verlauf</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/saunagang.png" width="250" alt="Temperaturkurve eines Saunagangs"></td>
+    <td><img src="docs/screenshots/programme.png" width="250" alt="Programme"></td>
+    <td><img src="docs/screenshots/mitteilungen.png" width="250" alt="Einstellungen für Mitteilungen"></td>
+  </tr>
+  <tr>
+    <td align="center">Temperaturkurve</td>
+    <td align="center">Programme</td>
+    <td align="center">Mitteilungen</td>
+  </tr>
+</table>
+
+Die Bilder zeigen Demo-Daten. `app/SaunaUITests/ScreenshotUITests.swift` erzeugt sie neu
+(siehe Kommentar dort).
+
 ## Aufbau
 
 ```
