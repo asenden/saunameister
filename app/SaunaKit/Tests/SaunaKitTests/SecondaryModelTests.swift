@@ -134,7 +134,9 @@ private func freshDefaults() -> UserDefaults { UserDefaults(suiteName: "test-\(U
 @MainActor @Test func prefToggleSendsOnlyPrefs() async throws {
     let api = FakeBridge()
     let m = settings(api)
-    #expect(m.prefs == ["ready": true, "start_failed": true, "not_rising": true, "module_offline": true, "klafs_login_failed": true])
+    #expect(m.prefs == [
+        "session_started": true, "ready": true, "session_ended": true, "start_failed": true, "not_rising": true,
+        "module_offline": true, "sauna_offline": true, "klafs_login_failed": true])
     await m.setPref("not_rising", false)
     #expect(api.pushUpdates == [.init(apnsToken: nil, pushToStartToken: nil, activityToken: nil, prefs: ["not_rising": false])])
     let body = try JSONEncoder().encode(api.pushUpdates[0].prefs)
@@ -166,10 +168,13 @@ private func freshDefaults() -> UserDefaults { UserDefaults(suiteName: "test-\(U
 }
 
 @MainActor @Test func prefTitlesCoverAllKinds() {
-    #expect(SettingsModel.prefTitles.map(\.key) == ["ready", "start_failed", "not_rising", "module_offline", "klafs_login_failed"])
+    #expect(SettingsModel.prefTitles.map(\.key) == [
+        "session_started", "ready", "session_ended", "start_failed", "not_rising",
+        "module_offline", "sauna_offline", "klafs_login_failed"])
     #expect(SettingsModel.prefTitles.map(\.title) == [
-        "Sauna ist bereit", "Start nicht angekommen", "Temperatur steigt nicht",
-        "WLAN-Modul offline", "Klafs-Anmeldung fehlgeschlagen"])
+        "Saunagang gestartet", "Sauna ist bereit", "Saunagang beendet",
+        "Start nicht angekommen", "Temperatur steigt nicht",
+        "WLAN-Modul offline", "Sauna 15 min offline", "Klafs-Anmeldung fehlgeschlagen"])
 }
 
 @MainActor @Test func newPairingCodeReturnsCodeOrNil() async {

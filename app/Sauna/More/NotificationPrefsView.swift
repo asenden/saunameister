@@ -17,7 +17,7 @@ struct NotificationPrefsView: View {
                 if let error = model.error {
                     Text(error).foregroundStyle(.red)
                 } else {
-                    Text("Gilt nur für dieses Gerät.")
+                    Text("Gilt nur für dieses Gerät. „WLAN-Modul offline“ meldet einen Ausfall während eines Saunagangs, „Sauna 15 min offline“ einen längeren Ausfall, während die Sauna aus ist.")
                 }
             }
         }

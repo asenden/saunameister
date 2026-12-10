@@ -88,3 +88,39 @@ def test_gap_then_single_reading_no_not_rising(tracker, clock):
     clock.advance(30)
     ev = tracker.ingest(st("heating", 40))
     assert EventKind.NOT_RISING not in kinds(ev)
+
+
+def test_offline_while_off_reported_after_15_minutes(tracker, clock):
+    assert tracker.ingest(st("off", 24)) == []
+    assert tracker.ingest(st("offline", None)) == []
+    clock.advance(14 * 60)
+    assert tracker.ingest(st("offline", None)) == []
+    clock.advance(150)
+    ev = tracker.ingest(st("offline", None))
+    assert kinds(ev) == [EventKind.SAUNA_OFFLINE]
+    assert ev[0].session_id is None and ev[0].detail["minutes"] == 16
+    clock.advance(150)
+    assert tracker.ingest(st("offline", None)) == []  # once per outage
+
+
+def test_offline_window_restarts_after_coming_back(tracker, clock):
+    tracker.ingest(st("offline", None))
+    clock.advance(10 * 60)
+    tracker.ingest(st("off", 24))  # back briefly: the 15 min start over
+    clock.advance(60)
+    tracker.ingest(st("offline", None))
+    clock.advance(14 * 60)
+    assert tracker.ingest(st("offline", None)) == []
+    clock.advance(60)
+    assert kinds(tracker.ingest(st("offline", None))) == [EventKind.SAUNA_OFFLINE]
+    tracker.ingest(st("off", 24))
+    tracker.ingest(st("offline", None))
+    clock.advance(15 * 60)
+    assert kinds(tracker.ingest(st("offline", None))) == [EventKind.SAUNA_OFFLINE]  # a new outage
+
+
+def test_offline_during_session_is_module_offline_only(tracker, clock):
+    tracker.ingest(st("heating", 30))
+    assert kinds(tracker.ingest(st("offline", None))) == [EventKind.MODULE_OFFLINE]
+    clock.advance(20 * 60)
+    assert tracker.ingest(st("offline", None)) == []

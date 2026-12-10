@@ -192,7 +192,36 @@ async def test_alert_texts(dispatcher, store, sent):
 def test_alert_kinds():
     assert [k.value for k in AlertKind] == [
         "ready", "start_failed", "not_rising", "module_offline", "klafs_login_failed",
+        "session_started", "session_ended", "sauna_offline",
     ]
+
+
+async def test_session_and_offline_alert_texts(dispatcher, store, sent):
+    paired(store, apns_token=A1)
+    await dispatcher.on_status(
+        st("heating", 30), [ev(EventKind.SESSION_STARTED, mode="infrared", target=55)], None
+    )
+    await dispatcher.on_status(st("off", 70), [ev(EventKind.SESSION_ENDED, duration_minutes=95)], None)
+    await dispatcher.on_status(st("offline", None), [ev(EventKind.SAUNA_OFFLINE, None, minutes=16)], None)
+    assert [a.payload["aps"]["alert"] for a in sent.alerts()] == [
+        {"title": "Saunagang gestartet", "body": "Infrarot · Ziel 55 °C"},
+        {"title": "Saunagang beendet", "body": "Nach 95 min ausgeschaltet."},
+        {
+            "title": "Sauna offline",
+            "body": "Seit 16 min keine Verbindung zur Sauna – bitte WLAN-Modul prüfen.",
+        },
+    ]
+
+
+async def test_session_and_offline_alerts_respect_prefs(dispatcher, store, sent):
+    paired(store, apns_token=A1)
+    paired(store, apns_token=A2, prefs={"session_started": False, "session_ended": False, "sauna_offline": False})
+    await dispatcher.on_status(
+        st("heating", 30), [ev(EventKind.SESSION_STARTED, mode="sauna", target=80)], None
+    )
+    await dispatcher.on_status(st("off", 70), [ev(EventKind.SESSION_ENDED, duration_minutes=60)], None)
+    await dispatcher.on_status(st("offline", None), [ev(EventKind.SAUNA_OFFLINE, None, minutes=15)], None)
+    assert [a.token for a in sent.alerts()] == [A1, A1, A1]
 
 
 async def test_alert_needs_apns_token_and_pref(dispatcher, store, sent):

@@ -12,10 +12,13 @@ public final class SettingsModel {
     public private(set) var needsPairing = false
 
     public static let prefTitles: [(key: String, title: String)] = [
+        ("session_started", "Saunagang gestartet"),
         ("ready", "Sauna ist bereit"),
+        ("session_ended", "Saunagang beendet"),
         ("start_failed", "Start nicht angekommen"),
         ("not_rising", "Temperatur steigt nicht"),
         ("module_offline", "WLAN-Modul offline"),
+        ("sauna_offline", "Sauna 15 min offline"),
         ("klafs_login_failed", "Klafs-Anmeldung fehlgeschlagen"),
     ]
 

@@ -27,6 +27,9 @@ DEFAULT_PREFS: dict[str, bool] = {
     "not_rising": True,
     "module_offline": True,
     "klafs_login_failed": True,
+    "session_started": True,
+    "session_ended": True,
+    "sauna_offline": True,
 }
 
 _SCHEMA = """

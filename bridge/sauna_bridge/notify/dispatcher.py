@@ -43,6 +43,9 @@ class AlertKind(StrEnum):
     NOT_RISING = "not_rising"
     MODULE_OFFLINE = "module_offline"
     KLAFS_LOGIN_FAILED = "klafs_login_failed"
+    SESSION_STARTED = "session_started"
+    SESSION_ENDED = "session_ended"
+    SAUNA_OFFLINE = "sauna_offline"
 
 
 ALERT_TEXTS: dict[AlertKind, tuple[str, str]] = {
@@ -66,7 +69,15 @@ ALERT_TEXTS: dict[AlertKind, tuple[str, str]] = {
         "Klafs-Anmeldung fehlgeschlagen",
         "Bitte Zugangsdaten des Dienstes prüfen.",
     ),
+    AlertKind.SESSION_STARTED: ("Saunagang gestartet", "{mode} · Ziel {target} °C"),
+    AlertKind.SESSION_ENDED: ("Saunagang beendet", "Nach {minutes} min ausgeschaltet."),
+    AlertKind.SAUNA_OFFLINE: (
+        "Sauna offline",
+        "Seit {minutes} min keine Verbindung zur Sauna – bitte WLAN-Modul prüfen.",
+    ),
 }
+
+MODE_LABELS = {"sauna": "Sauna", "sanarium": "Sanarium", "infrared": "Infrarot"}
 
 
 @dataclass
@@ -123,13 +134,14 @@ class Dispatcher:
 
         session = self._store.open_session_row()
         ended = kinds.get(EventKind.SESSION_ENDED)
-        if session is None and ended is not None:
+        if session is None and ended is not None and ended.session_id is not None:
             session = self._store.session(ended.session_id)
         content = self._content_state(status, forecast, session)
 
         sends: list[Coroutine[Any, Any, None]] = []
 
-        if (started := kinds.get(EventKind.SESSION_STARTED)) is not None:
+        started = kinds.get(EventKind.SESSION_STARTED)
+        if started is not None:
             target = started.detail.get("target", status.target_temperature)
             payload = {
                 "aps": {
@@ -189,6 +201,26 @@ class Dispatcher:
             sends.append(self._alert(AlertKind.NOT_RISING, devices))
         if EventKind.MODULE_OFFLINE in kinds:
             sends.append(self._alert(AlertKind.MODULE_OFFLINE, devices))
+        if started is not None:
+            mode = started.detail.get("mode", status.mode.api_name)
+            sends.append(
+                self._alert(
+                    AlertKind.SESSION_STARTED,
+                    devices,
+                    mode=MODE_LABELS.get(mode, mode),
+                    target=started.detail.get("target", status.target_temperature),
+                )
+            )
+        if ended is not None:
+            sends.append(
+                self._alert(
+                    AlertKind.SESSION_ENDED, devices, minutes=ended.detail.get("duration_minutes")
+                )
+            )
+        if (offline := kinds.get(EventKind.SAUNA_OFFLINE)) is not None:
+            sends.append(
+                self._alert(AlertKind.SAUNA_OFFLINE, devices, minutes=offline.detail.get("minutes"))
+            )
 
         await self._gather(sends)
 
