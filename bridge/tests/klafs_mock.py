@@ -6,7 +6,7 @@ from pathlib import Path
 import httpx
 import respx
 
-SAUNA_ID = "b22373b0-bcd2-4a3a-a1de-f47074499eeb"
+SAUNA_ID = "00000000-0000-4000-8000-000000000001"
 
 
 def _load(item) -> dict:

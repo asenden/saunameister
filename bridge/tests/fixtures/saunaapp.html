@@ -87,7 +87,7 @@
                 <label>
 
 
-                    <select id="SelectedCabin" name="SelectedCabin"><option selected="selected" value="b22373b0-bcd2-4a3a-a1de-f47074499eeb">Sauna 1</option>
+                    <select id="SelectedCabin" name="SelectedCabin"><option selected="selected" value="00000000-0000-4000-8000-000000000001">Sauna 1</option>
 </select>
 
                 </label>
@@ -1411,7 +1411,7 @@
             }
 
             var data = {
-                id: 'b22373b0-bcd2-4a3a-a1de-f47074499eeb',
+                id: '00000000-0000-4000-8000-000000000001',
                 infusion_mode: infusion_mode
             };
 
@@ -1753,7 +1753,7 @@
 
 
             var data = {
-                id: 'b22373b0-bcd2-4a3a-a1de-f47074499eeb',
+                id: '00000000-0000-4000-8000-000000000001',
                 temp: temp,
                 hum_level: hum_level,
                 ir_level: ir_level
@@ -1940,7 +1940,7 @@
                 $("#iw-add-favorites-modal").modal('hide');
                 var favoriteId = $('#iw-favorite-id').val();
                 var data = {
-                    id: 'b22373b0-bcd2-4a3a-a1de-f47074499eeb',
+                    id: '00000000-0000-4000-8000-000000000001',
                     favorite_id: favoriteId
                 };
 
@@ -1961,7 +1961,7 @@
                 var favoriteId = $('#iw-favorite-id').val();
                 if ((favoriteId == null) || (favoriteId == "")) {
                     var data = {
-                        id: 'b22373b0-bcd2-4a3a-a1de-f47074499eeb',
+                        id: '00000000-0000-4000-8000-000000000001',
                         name: $('#iw-favorite-name').val(),
                         description: '',
                         mode: current_mode,
@@ -1985,7 +1985,7 @@
                     sendPostRequest('AddFavorite', data, onChangeFavoritesSuccess, onAjaxError);
                 } else {
                     var changeData = {
-                        id: 'b22373b0-bcd2-4a3a-a1de-f47074499eeb',
+                        id: '00000000-0000-4000-8000-000000000001',
                         favorite_id: favoriteId,
                         name: $('#iw-favorite-name').val()
                     }
@@ -2046,7 +2046,7 @@
             var pin = $("#Pin").val();
             $("#Pin").val("");
             var data = {
-                id: 'b22373b0-bcd2-4a3a-a1de-f47074499eeb',
+                id: '00000000-0000-4000-8000-000000000001',
                 pin: pin,
                 time_selected: time_selected,
                 sel_hour: selected_hour,
@@ -2060,7 +2060,7 @@
             response_outstanding = true;
 
             var data = {
-                id: 'b22373b0-bcd2-4a3a-a1de-f47074499eeb'
+                id: '00000000-0000-4000-8000-000000000001'
             };
             sendPostRequest('StopCabin', data, onSendConfigSuccess, onAjaxError);
         }
@@ -2274,7 +2274,7 @@
 
 
                 var data = {
-                    id: 'b22373b0-bcd2-4a3a-a1de-f47074499eeb',
+                    id: '00000000-0000-4000-8000-000000000001',
                     selected_mode: mode
                 };
                 setSelectedMode(mode);
@@ -2312,7 +2312,7 @@
 
             clearTimeout(temperature_change_timer);
             var data = {
-                id: 'b22373b0-bcd2-4a3a-a1de-f47074499eeb',
+                id: '00000000-0000-4000-8000-000000000001',
                 temperature: temp
             };
 
@@ -2562,7 +2562,7 @@
             response_outstanding = true;
             clearTimeout(hum_level_change_timer);
             var data = {
-                id: 'b22373b0-bcd2-4a3a-a1de-f47074499eeb',
+                id: '00000000-0000-4000-8000-000000000001',
                 level: hum_level
             };
             sendPostRequest('ChangeHumLevel', data, onSendHumLevelSuccess, onAjaxError);
@@ -2657,7 +2657,7 @@
 
             clearTimeout(ir_level_change_timer);
             var data = {
-                id: 'b22373b0-bcd2-4a3a-a1de-f47074499eeb',
+                id: '00000000-0000-4000-8000-000000000001',
                 level: user_selected_ir_level
             };
             sendPostRequest('ChangeIRLevel', data, onSendIRLevelSuccess, onAjaxError);
@@ -2888,7 +2888,7 @@
         function sendSelectedTime() {
             response_outstanding = true;
             var data = {
-                id: 'b22373b0-bcd2-4a3a-a1de-f47074499eeb',
+                id: '00000000-0000-4000-8000-000000000001',
                 time_set: time_selected,
                 hours: selected_hour,
                 minutes: selected_minute
@@ -3218,7 +3218,7 @@
             }
 
             var data = {
-                id: 'b22373b0-bcd2-4a3a-a1de-f47074499eeb',
+                id: '00000000-0000-4000-8000-000000000001',
                 bathing_time_set: selected_bathing_time_set,
                 hours: selected_bathing_time_hours,
                 minutes: selected_bathing_time_minutes
@@ -3277,7 +3277,7 @@
         function sendLightChange(light_id, on_off, brightness, color, switch_on_off) {
             response_outstanding = true;
             var data = {
-                id: 'b22373b0-bcd2-4a3a-a1de-f47074499eeb',
+                id: '00000000-0000-4000-8000-000000000001',
                 light_id: light_id,
                 on_off: on_off,
                 brightness: brightness,
@@ -3837,7 +3837,7 @@
                 logError("getCabinData(): getting data...");
             }
             sendGetRequestWithQuery('GetData',
-                'id=b22373b0-bcd2-4a3a-a1de-f47074499eeb',
+                'id=00000000-0000-4000-8000-000000000001',
                 onGetDataSuccess,
                 onGetDataError);
         }

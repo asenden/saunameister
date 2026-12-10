@@ -256,11 +256,11 @@ Weiterleitung auf `/SaunaApp`. Fehltexte: „Ungültige Anmeldung“/„Invalid 
 **Nach 3 Fehlversuchen sperrt Klafs das Konto.**
 
 **Sauna-ID:** aus `/SaunaApp/ChangeSettings` (Zeile `tr.iw-sauna-webgrid-row-style`, Feld `saunaId`)
-bzw. im JS von `/SaunaApp`. Sauna des Nutzers: `b22373b0-bcd2-4a3a-a1de-f47074499eeb` („Sauna 1“).
+bzw. im JS von `/SaunaApp`. Sauna des Nutzers: `00000000-0000-4000-8000-000000000001` („Sauna 1“).
 
 **Status:** `GET /SaunaApp/GetData?id=<saunaId>` → JSON (Beispiel vom 2026-12-06):
 ```json
-{"saunaId":"b22373b0-…","saunaSelected":true,"sanariumSelected":false,"irSelected":false,
+{"saunaId":"00000000-…","saunaSelected":true,"sanariumSelected":false,"irSelected":false,
  "selectedSaunaTemperature":80,"selectedSanariumTemperature":60,"selectedIrTemperature":45,
  "selectedHumLevel":0,"selectedIrLevel":0,"selectedHour":17,"selectedMinute":48,
  "isConnected":true,"isPoweredOn":false,"isReadyForUse":false,"currentTemperature":46,"currentHumidity":0,

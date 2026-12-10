@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Repo-Wurzel: `/Users/asenden/Projekte/klafs`; Dienst unter `bridge/`, Python-Paket `sauna_bridge`. Python **3.13**, Abhängigkeiten über `uv` (`bridge/pyproject.toml`).
+- Repo-Wurzel: dem Projektordner; Dienst unter `bridge/`, Python-Paket `sauna_bridge`. Python **3.13**, Abhängigkeiten über `uv` (`bridge/pyproject.toml`).
 - **Nie** Zugangsdaten, PIN, APNs-Schlüssel oder `.env` committen. `.gitignore` enthält `.env`, `bridge/data/`, `bridge/secrets/`, `.superpowers/`.
 - Klafs-Basis `https://sauna-app-19.klafs.com`, Header `X-Requested-With: XMLHttpRequest`, User-Agent `Mozilla/5.0 (sauna-bridge)`.
 - **Nach einem fehlgeschlagenen Klafs-Login (falsches Passwort / Sicherheitskontrolle) keine weiteren Login-Versuche** bis zum Neustart des Dienstes (Klafs sperrt nach 3 Fehlversuchen).
@@ -90,7 +90,7 @@ docs/deploy-synology.md
   - `class Clock(Protocol): def now(self) -> datetime` (immer tz-aware UTC); `SystemClock`; `FakeClock(start: datetime)` mit `advance(seconds: float)`.
   - `conftest.py`: Fixture `fixtures_dir -> Path`, `fake_clock -> FakeClock` (Start `2026-12-06T16:00:00Z`), `settings -> Settings` (Testwerte, `klafs_pin="2468"`, `db_path=":memory:"` ist **nicht** erlaubt → `tmp_path / "t.db"`).
 
-- [ ] **Step 1: Repo anlegen.** `git init` in `/Users/asenden/Projekte/klafs`, `.gitignore` mit `.env`, `**/.env`, `bridge/data/`, `bridge/secrets/`, `.superpowers/`, `__pycache__/`, `.venv/`. `uv init --package --python 3.13 bridge` (Paketname `sauna_bridge`), Abhängigkeiten laut Tech Stack mit `uv add` / `uv add --dev`. In `pyproject.toml`: `[tool.pytest.ini_options] asyncio_mode = "auto"`, `testpaths = ["tests"]`.
+- [ ] **Step 1: Repo anlegen.** `git init` in dem Projektordner, `.gitignore` mit `.env`, `**/.env`, `bridge/data/`, `bridge/secrets/`, `.superpowers/`, `__pycache__/`, `.venv/`. `uv init --package --python 3.13 bridge` (Paketname `sauna_bridge`), Abhängigkeiten laut Tech Stack mit `uv add` / `uv add --dev`. In `pyproject.toml`: `[tool.pytest.ini_options] asyncio_mode = "auto"`, `testpaths = ["tests"]`.
 
 - [ ] **Step 2: Failing tests schreiben** (`bridge/tests/test_config.py`)
 
@@ -324,10 +324,10 @@ async def test_server_error_is_unavailable(client, mock_klafs):
 
 async def test_discover_sauna_id(client_without_id, mock_klafs, fixtures_dir):
     mock_klafs.login_ok(); mock_klafs.page("/SaunaApp/ChangeSettings", fixtures_dir / "change_settings.html")
-    assert await client_without_id.discover_sauna_id() == "b22373b0-bcd2-4a3a-a1de-f47074499eeb"
+    assert await client_without_id.discover_sauna_id() == "00000000-0000-4000-8000-000000000001"
 ```
 
-`mock_klafs` ist ein kleiner Test-Helfer in `tests/klafs_mock.py` auf Basis von `respx` (zählt Login-POSTs, merkt sich JSON-Bodies je Endpunkt und die Aufrufreihenfolge). `SAUNA_ID = "b22373b0-bcd2-4a3a-a1de-f47074499eeb"`.
+`mock_klafs` ist ein kleiner Test-Helfer in `tests/klafs_mock.py` auf Basis von `respx` (zählt Login-POSTs, merkt sich JSON-Bodies je Endpunkt und die Aufrufreihenfolge). `SAUNA_ID = "00000000-0000-4000-8000-000000000001"`.
 
 - [ ] **Step 2:** → FAIL · **Step 3:** Client + `tests/klafs_mock.py` implementieren · **Step 4:** → PASS
 - [ ] **Step 5:** `git commit -m "feat(bridge): Klafs cloud client with sticky auth failure and single relogin"`
